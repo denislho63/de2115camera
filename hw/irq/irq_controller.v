@@ -108,6 +108,15 @@ module irq_controller (
                     // Si auto_reload et atteint compare → reset
                     if (timer_ctrl[gi][1] && timer_value[gi] >= timer_compare[gi])
                         timer_value[gi] <= 0;
+                    // Écriture registre CPU sur ce timer (prioritaire sur le comptage)
+                    if (reg_sel && reg_we && reg_off >= 8'h40 && reg_off < 8'h80
+                        && t_sel == gi[1:0]) begin
+                        case (reg_off[3:2])
+                            2'b00: timer_value[gi]   <= reg_wdata;
+                            2'b01: timer_compare[gi] <= reg_wdata;
+                            2'b10: timer_ctrl[gi]    <= reg_wdata;
+                        endcase
+                    end
                 end
             end
             assign timer_irq[gi] = (timer_value[gi] >= timer_compare[gi]) && timer_ctrl[gi][0];
@@ -230,13 +239,7 @@ module irq_controller (
             end
             // Timers : 0x40 + n*0x10
             else if (reg_off >= 8'h40 && reg_off < 8'h80) begin
-                if (reg_we) begin
-                    case (reg_off[3:2])
-                        2'b00: timer_compare[t_sel] <= reg_wdata;  // COMPARE
-                        2'b01: timer_ctrl[t_sel]    <= reg_wdata;  // CTRL
-                        2'b10: timer_value[t_sel]   <= reg_wdata;  // VALUE (reset)
-                    endcase
-                end else begin
+                if (!reg_we) begin
                     case (reg_off[3:2])
                         2'b00: reg_rdata <= timer_value[t_sel];
                         2'b01: reg_rdata <= timer_compare[t_sel];
