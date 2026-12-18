@@ -72,6 +72,7 @@ _start:
     # ---- "RiscV" : CPU démarre en ROM ----
     li   a0, 1                  # Étape 1 : RiscV démarré
     call hex_show
+    call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
     call uart_puts
 
@@ -83,6 +84,7 @@ _start:
     # ---- SD OK ----
     li   a0, 2                  # Étape 2 : Chargement SDCard
     call hex_show
+    call delay_1s              # attendre 1 seconde
     la   a0, str_sdcard
     call uart_puts
 
@@ -103,6 +105,7 @@ _start:
 boot_no_sd:
     li   a0, 3                  # Étape 3 : Chargement par UART
     call hex_show
+    call delay_1s              # attendre 1 seconde
     la   a0, str_prog           # "PROG?\n"
     call uart_puts
 
@@ -186,6 +189,7 @@ find_and_jump:
 
     li   a0, 5                  # Étape 5 : Jump to application
     call hex_show
+    call delay_1s              # attendre 1 seconde
 
     li   a0, SDRAM_BASE
     jr   a0                     # SAUT !
@@ -328,4 +332,18 @@ mm_done:
 hex_show:
     li   t0, HEX_BASE
     sw   a0, 0(t0)          # écrit la valeur sur le registre HEX (HEX0)
+    ret
+
+# ============================================================================
+#  delay_1s() — attend ~1 seconde (50 000 000 cycles @ 50 MHz)
+#  Utilise t0 comme compteur. Clobbers t0.
+# ============================================================================
+.equ CPU_FREQ_HZ, 50000000
+delay_1s:
+    li   t0, CPU_FREQ_HZ
+delay_1s_loop:
+    beqz t0, delay_1s_done
+    addi t0, t0, -1
+    j    delay_1s_loop
+delay_1s_done:
     ret
