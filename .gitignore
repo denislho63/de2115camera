@@ -1,0 +1,27 @@
+# Build artifacts
+*.o
+*.elf
+*.bin
+*.sof
+*.pof
+*.qpf
+*.qsf
+*.pin
+*.sopcinfo
+*.qsys
+*.mif
+*.log
+*.lst
+*.map
+*.summary
+*.rpt
+# IDE
+*.project
+*.cproject
+*.settings/
+# OS
+.DS_Store
+desktop.ini
+# PicoRV32 (cloned separately)
+hw/ip/picorv32/*
+!hw/ip/picorv32/.gitkeep

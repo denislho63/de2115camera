@@ -1,0 +1,311 @@
+# ============================================================================
+#  bootloader.S — Bootloader RISC-V avec double source : SD Card OU UART
+#
+#  Séquence de boot :
+#    1. Envoie "RiscV\n" sur UART système (460800 bauds)
+#    2. Tente d'initialiser la SD card
+#       → Si OK : envoie "SDCard\n", lit 2 Mo SD→SDRAM, envoie "SDRAM\n"
+#       → Si KO : envoie "PROG?\n", attend réponse UART
+#                  · Si 1er octet == '#' → cherche marqueur
+#                    "###RISCV_STARTUP_BOOT_ENTRY###=>" dans le flux UART,
+#                    puis reçoit 64 Ko suivants → SDRAM, puis "Jump\n" + jump
+#                  · Sinon → reset (retour à _start)
+#    3. Cherche le marqueur dans la SDRAM, décale de 32 octets, "Jump\n", saut
+# ============================================================================
+
+    .section .text.boot
+    .global _start
+
+# ---- Constantes ----
+.equ SDRAM_BASE,      0x10000000
+.equ LOAD_SIZE_SD,    0x00200000       # 2 Mo depuis SD
+.equ LOAD_SECTORS,    4096
+.equ LOAD_SIZE_UART,  0x00010000       # 64 Ko depuis UART
+.equ MARKER_LEN,      32
+
+# ---- UART système @ 0x2000_0300 (460800 bauds) ----
+.equ UART_DATA,       0x20000300
+.equ UART_STAT,       0x20000304
+# STAT: bit0 = rx_valid, bit1 = tx_busy
+
+# ---- SD card @ 0x2000_0200 ----
+.equ SD_CTRL,         0x20000200
+.equ SD_STAT,         0x20000204
+.equ SD_ADDR,         0x20000208
+.equ SD_LEN,          0x20000210
+.equ SD_DST,          0x20000214
+
+# ---- GPIO pour reset (KEY[0] est le reset hardware, on simule un reset logiciel) ----
+.equ GPIO_OUT,        0x20000000
+
+# ---- Marqueur ----
+.section .rodata
+.align 2
+marker:
+    .ascii "###RISCV_STARTUP_BOOT_ENTRY###=>"
+    .byte 0, 0
+
+.section .rodata
+.align 2
+str_riscv:  .ascii "RiscV\n"
+str_sdcard: .ascii "SDCard\n"
+str_sdram:  .ascii "SDRAM\n"
+str_jump:   .ascii "Jump\n"
+str_prog:   .ascii "PROG?\n"
+str_uart_ok: .ascii "UART\n"
+
+    .section .text.boot
+
+# ============================================================================
+#  _start
+# ============================================================================
+_start:
+    li   sp, 0x11FF_FFF0
+    .option push
+    .option norelax
+    la   gp, __global_pointer$
+    .option pop
+
+    # ---- "RiscV" : CPU démarre en ROM ----
+    la   a0, str_riscv
+    call uart_puts
+
+    # ---- Tentative SD card ----
+    call sd_init
+    # sd_init retourne a0 = 1 si OK, 0 si pas de carte
+    beqz a0, boot_no_sd        # pas de SD → fallback UART
+
+    # ---- SD OK ----
+    la   a0, str_sdcard
+    call uart_puts
+
+    li   a0, 0
+    li   a1, LOAD_SECTORS
+    li   a2, SDRAM_BASE
+    call sd_read_sectors
+
+    la   a0, str_sdram
+    call uart_puts
+
+    # Aller à la recherche du marqueur (mode SD)
+    j    find_and_jump
+
+# ============================================================================
+#  Pas de SD card → fallback UART "PROG?"
+# ============================================================================
+boot_no_sd:
+    la   a0, str_prog           # "PROG?\n"
+    call uart_puts
+
+    # Attendre le 1er octet sur UART
+    call uart_getc              # a0 = octet reçu
+    li   t0, '#'
+    beq  a0, t0, boot_uart_prog # si '#' → mode programmation UART
+
+    # Sinon → reset (retour au début)
+    j    _start                 # reset logiciel
+
+# ============================================================================
+#  Mode programmation UART : recevoir marqueur + 64 Ko → SDRAM
+# ============================================================================
+boot_uart_prog:
+    # Le 1er octet était '#', on cherche le marqueur complet
+    # "###RISCV_STARTUP_BOOT_ENTRY###=>" (32 octets)
+    # Le '#' reçu est le 1er caractère du marqueur
+    la   t1, marker             # ptr marqueur en ROM
+    li   t2, 1                  # on a déjà reçu le 1er octet (index 1)
+    li   t3, SDRAM_BASE         # destination SDRAM
+    # Stocker le '#' reçu en SDRAM
+    sb   a0, 0(t3)
+
+boot_uart_marker_loop:
+    li   t4, MARKER_LEN
+    bge  t2, t4, boot_uart_marker_done
+    call uart_getc              # a0 = octet suivant
+    sb   a0, 0(t3)              # stocker en SDRAM
+    addi t3, t3, 1
+    addi t2, t2, 1
+    j    boot_uart_marker_loop
+
+boot_uart_marker_done:
+    # Marqueur complet reçu en SDRAM — maintenant recevoir 64 Ko
+    la   a0, str_uart_ok         # "UART\n" (optionnel)
+    call uart_puts
+
+    li   t0, SDRAM_BASE + MARKER_LEN   # destination après marqueur
+    li   t1, LOAD_SIZE_UART             # 64 Ko
+    addi t1, t1, -1
+boot_uart_data_loop:
+    bltz t1, boot_uart_data_done
+    call uart_getc              # a0 = octet
+    sb   a0, 0(t0)
+    addi t0, t0, 1
+    addi t1, t1, -1
+    j    boot_uart_data_loop
+
+boot_uart_data_done:
+    # 64 Ko reçus en SDRAM après le marqueur
+    la   a0, str_sdram           # "SDRAM\n"
+    call uart_puts
+    # Aller chercher le marqueur et sauter (même code que SD)
+    j    find_and_jump
+
+# ============================================================================
+#  Recherche du marqueur en SDRAM + décalage + jump
+# ============================================================================
+find_and_jump:
+    li   a0, SDRAM_BASE
+    li   a1, SDRAM_BASE + LOAD_SIZE_SD - MARKER_LEN
+    la   a2, marker
+    call find_marker
+    beqz a0, boot_error
+
+    # memmove(SDRAM_BASE, marker+32, remaining)
+    li   a1, MARKER_LEN
+    add  a1, a0, a1
+    li   a2, SDRAM_BASE
+    sub  a3, a0, a2
+    li   a4, LOAD_SIZE_SD
+    sub  a4, a4, a3
+    li   a5, MARKER_LEN
+    sub  a4, a4, a5
+    mv   a0, a2
+    call memmove_fwd
+
+    la   a0, str_jump           # "Jump\n"
+    call uart_puts
+
+    li   a0, SDRAM_BASE
+    jr   a0                     # SAUT !
+
+boot_error:
+3:  j    3b
+
+# ============================================================================
+#  uart_puts(a0 = ptr) — envoie chaîne sur UART système
+# ============================================================================
+uart_puts:
+    mv   t0, a0
+uart_puts_loop:
+    lbu  t1, 0(t0)
+    beqz t1, uart_puts_done
+    # attendre !tx_busy
+    li   t2, UART_STAT
+1:  lw   t3, 0(t2)
+    andi t3, t3, 2
+    bnez t3, 1b
+    li   t2, UART_DATA
+    sw   t1, 0(t2)
+    addi t0, t0, 1
+    j    uart_puts_loop
+uart_puts_done:
+    ret
+
+# ============================================================================
+#  uart_getc() → a0 = octet reçu (bloquant)
+# ============================================================================
+uart_getc:
+    li   t0, UART_STAT
+1:  lw   t1, 0(t0)
+    andi t1, t1, 1          # bit0 = rx_valid
+    beqz t1, 1b             # attendre réception
+    li   t0, UART_DATA
+    lw   a0, 0(t0)          # lire (clear rx_valid)
+    andi a0, a0, 0xFF
+    ret
+
+# ============================================================================
+#  sd_init() → a0 = 1 si SD OK, 0 sinon
+# ============================================================================
+sd_init:
+    li   t0, 0
+    sw   t0, SD_ADDR
+    li   t0, 1
+    sw   t0, SD_CTRL
+    # attendre fin avec timeout (~100ms)
+    li   t1, 5000000
+sd_init_wait:
+    beqz t1, sd_init_fail
+    lw   t2, SD_STAT
+    andi t2, t2, 1
+    beqz t2, sd_init_ok
+    addi t1, t1, -1
+    j    sd_init_wait
+sd_init_ok:
+    li   a0, 1
+    ret
+sd_init_fail:
+    li   a0, 0
+    ret
+
+# ============================================================================
+#  sd_read_sectors(a0=sect, a1=count, a2=dst)
+# ============================================================================
+sd_read_sectors:
+    mv   t0, a0
+    mv   t1, a1
+    mv   t2, a2
+sd_rloop:
+    beqz t1, sd_rdone
+    sw   t0, SD_ADDR
+    li   t3, 512
+    sw   t3, SD_LEN
+    sw   t2, SD_DST
+    li   t3, 1
+    sw   t3, SD_CTRL
+2:  lw   t4, SD_STAT
+    andi t4, t4, 1
+    bnez t4, 2b
+    addi t0, t0, 1
+    addi t2, t2, 512
+    addi t1, t1, -1
+    j    sd_rloop
+sd_rdone:
+    ret
+
+# ============================================================================
+#  find_marker(a0=start, a1=end, a2=marker) → a0
+# ============================================================================
+find_marker:
+    mv   t0, a0
+fm_loop:
+    bgtu t0, a1, fm_notfound
+    mv   t2, a2
+    li   t3, 0
+    li   t4, 32
+fm_cmp:
+    bge  t3, t4, fm_found
+    lbu  t5, 0(t0)
+    lbu  t6, 0(t2)
+    bne  t5, t6, fm_next
+    addi t0, t0, 1
+    addi t2, t2, 1
+    addi t3, t3, 1
+    j    fm_cmp
+fm_next:
+    addi t0, t0, 1
+    j    fm_loop
+fm_found:
+    li   t1, 32
+    sub  a0, t0, t1
+    ret
+fm_notfound:
+    li   a0, 0
+    ret
+
+# ============================================================================
+#  memmove_fwd(a0=dst, a1=src, a4=len)
+# ============================================================================
+memmove_fwd:
+    beqz a4, mm_done
+    li   t0, 0
+mm_loop:
+    bge  t0, a4, mm_done
+    add  t1, a1, t0
+    add  t2, a0, t0
+    lw   t3, 0(t1)
+    sw   t3, 0(t2)
+    addi t0, t0, 4
+    j    mm_loop
+mm_done:
+    ret
