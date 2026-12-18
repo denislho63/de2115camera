@@ -36,6 +36,7 @@ module dma_engine (
     input  wire        reg_sel,
     input  wire [3:0]  reg_off,
     input  wire [31:0] reg_wdata,
+    input  wire [3:0]  reg_wstrb,
     input  wire        reg_we,
     output reg  [31:0] reg_rdata,
     output reg         reg_ready,
