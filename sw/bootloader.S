@@ -63,7 +63,7 @@ str_uart_ok: .ascii "UART\n"
 #  _start
 # ============================================================================
 _start:
-    li   sp, 0x11FF_FFF0
+    li   sp, 0x11FFFFF0
     .option push
     .option norelax
     la   gp, __global_pointer$
@@ -234,15 +234,18 @@ uart_getc:
 #  sd_init() → a0 = 1 si SD OK, 0 sinon
 # ============================================================================
 sd_init:
+    li   t5, SD_ADDR
+    li   t6, SD_CTRL
     li   t0, 0
-    sw   t0, SD_ADDR
+    sw   t0, 0(t5)          # SD_ADDR = 0
     li   t0, 1
-    sw   t0, SD_CTRL
+    sw   t0, 0(t6)          # SD_CTRL = 1 (start init)
     # attendre fin avec timeout (~100ms)
     li   t1, 5000000
 sd_init_wait:
     beqz t1, sd_init_fail
-    lw   t2, SD_STAT
+    li   t5, SD_STAT
+    lw   t2, 0(t5)
     andi t2, t2, 1
     beqz t2, sd_init_ok
     addi t1, t1, -1
@@ -258,18 +261,23 @@ sd_init_fail:
 #  sd_read_sectors(a0=sect, a1=count, a2=dst)
 # ============================================================================
 sd_read_sectors:
-    mv   t0, a0
-    mv   t1, a1
-    mv   t2, a2
+    mv   t0, a0             # secteur
+    mv   t1, a1             # count
+    mv   t2, a2             # dst
+    li   t5, SD_ADDR
+    li   t6, SD_CTRL
 sd_rloop:
     beqz t1, sd_rdone
-    sw   t0, SD_ADDR
+    sw   t0, 0(t5)              # SD_ADDR = secteur
     li   t3, 512
-    sw   t3, SD_LEN
-    sw   t2, SD_DST
+    li   t4, SD_LEN
+    sw   t3, 0(t4)              # SD_LEN = 512
+    li   t4, SD_DST
+    sw   t2, 0(t4)              # SD_DST = dst
     li   t3, 1
-    sw   t3, SD_CTRL
-2:  lw   t4, SD_STAT
+    sw   t3, 0(t6)              # SD_CTRL = 1 (start)
+2:  li   t4, SD_STAT
+    lw   t4, 0(t4)
     andi t4, t4, 1
     bnez t4, 2b
     addi t0, t0, 1

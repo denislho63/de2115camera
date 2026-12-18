@@ -91,7 +91,7 @@ module hmi_periph (
     // ---- Bus registres ----
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
-            hex_reg  <= 32'h12345678;  // TEST: affichage forcé au reset
+            hex_reg  <= 32'h0;
             ledr_reg <= 18'h0;
             ledg_reg <= 9'h0;
             key_irq_en <= 1'b0;
