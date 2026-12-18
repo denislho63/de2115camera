@@ -90,15 +90,15 @@ module usb_device_cy7c67200 (
     // Tâche HPI : lire/écrire un registre du CY7C67200
     task hpi_write(input [1:0] r, input [15:0] v);
         begin
-            target_reg = r; write_val = v; is_write = 1;
-            state = S_ADDR;
+            target_reg <= r; write_val <= v; is_write <= 1;
+            state <= S_ADDR;
         end
     endtask
 
     task hpi_read(input [1:0] r);
         begin
-            target_reg = r; is_write = 0;
-            state = S_ADDR;
+            target_reg <= r; is_write <= 0;
+            state <= S_ADDR;
         end
     endtask
 
