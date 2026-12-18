@@ -18,6 +18,12 @@ module bram_32k (
     reg [7:0] mem2 [0:8191];
     reg [7:0] mem3 [0:8191];
 
+    // Initialisation BRAM avec le programme de test (boot_test)
+    initial $readmemh("boot_b0.hex", mem0);
+    initial $readmemh("boot_b1.hex", mem1);
+    initial $readmemh("boot_b2.hex", mem2);
+    initial $readmemh("boot_b3.hex", mem3);
+
     always @(posedge clk) begin
         if (we && wstrb[0]) mem0[addr] <= wdata[7:0];
         if (we && wstrb[1]) mem1[addr] <= wdata[15:8];
