@@ -81,7 +81,10 @@ module hmi_periph (
     reg [3:0] key_edge_latch;
     always @(posedge clk or negedge rstn) begin
         if (!rstn) key_edge_latch <= 4'b0000;
-        else       key_edge_latch <= key_edge_latch | (key_pressed & {4{key_irq_en}});
+        else if (sel && we && addr[4:2] == 3'b111 && wstrb[0])
+            key_edge_latch <= key_edge_latch & ~wdata[3:0];  // clear par CPU
+        else
+            key_edge_latch <= key_edge_latch | (key_pressed & {4{key_irq_en}});
     end
     assign key_edge_irq = key_edge_latch;
 
@@ -116,7 +119,6 @@ module hmi_periph (
                         if (wstrb[1]) ledg_reg[8]    <= wdata[8];
                     end
                     3'b110: if (wstrb[0]) key_irq_en <= wdata[0];
-                    3'b111: key_edge_latch <= key_edge_latch & ~wdata[3:0]; // clear edge
                     default: ;
                 endcase
             end
