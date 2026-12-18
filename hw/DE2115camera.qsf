@@ -4,8 +4,8 @@
 
 set_global_assignment -name FAMILY "Cyclone IV E"
 set_global_assignment -name DEVICE EP4CE115F29C7
-set_global_assignment -name TOP_LEVEL_ENTITY "DE2115camera"
-set_global_assignment -name ORIGINAL_QUARTUS_VERSION "14.0"
+set_global_assignment -name TOP_LEVEL_ENTITY DE2115camera
+set_global_assignment -name ORIGINAL_QUARTUS_VERSION 14.0
 set_global_assignment -name LAST_QUARTUS_VERSION "20.1.0 Lite Edition"
 set_global_assignment -name PROJECT_CREATION_TIME_DATE "01:44:36 DECEMBER 18,2026"
 set_global_assignment -name DEVICE_FILTER_PACKAGE FBGA
@@ -910,6 +910,7 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to FL_WP_N
 #============================================================
 
 
+set_global_assignment -name SOURCE_FILE "C:\\de2-115\\DE2-115_v.3.0.6_SystemCD\\DE2_115_demonstrations\\DE2_115_RISCV_PROJECT\\hw"
 set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
 set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name POWER_PRESET_COOLING_SOLUTION "23 MM HEAT SINK WITH 200 LFPM AIRFLOW"
