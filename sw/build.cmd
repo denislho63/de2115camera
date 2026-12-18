@@ -1,8 +1,8 @@
 @echo off
 REM ============================================================================
 REM  build.cmd — Compilation du bootloader RISC-V pour DE2-115
-REM  Usage : build.cmd
-REM  Génère : firmware.elf, firmware.bin, et ../hw/boot_b0..3.hex
+REM  Usage : build.cmd  (depuis cmd.exe Windows, aucune dependance Git Bash)
+REM  Genere : firmware.elf, firmware.bin, et ..\hw\boot_b0..3.hex
 REM ============================================================================
 setlocal enabledelayedexpansion
 
@@ -21,7 +21,7 @@ echo [1/4] Compilation bootloader.S ...
 riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -O2 -g -nostdlib -T linker.ld bootloader.S -o firmware.elf
 if errorlevel 1 ( echo ERREUR compilation ! & exit /b 1 )
 
-echo [2/4] Génération firmware.bin ...
+echo [2/4] Generation firmware.bin ...
 riscv-none-elf-objcopy -O binary firmware.elf firmware.bin
 if errorlevel 1 ( echo ERREUR objcopy ! & exit /b 1 )
 
@@ -29,13 +29,12 @@ for %%F in (firmware.bin) do set BINSIZE=%%~zF
 echo       firmware.bin = %BINSIZE% octets
 
 echo [3/4] Conversion en boot_b0..3.hex (8192 mots x 4 bancs) ...
-od -An -tx1 -v firmware.bin | tr -s " " "\n" | grep -v "^$" > "%TEMP%\bytes.txt"
+powershell -ExecutionPolicy Bypass -File "%SRCDIR%bin2hex.ps1" -BinFile "firmware.bin" -HwDir "%HWDIR%"
 
-awk "BEGIN { while ((getline line < \"%TEMP%\\bytes.txt\") > 0) b[n++] = strtonum(\"0x\" line); for (i=n; i<32768; i++) b[i]=0; for (bc=0; bc<4; bc++) { fn = \"%HWDIR%\\boot_b\" bc \".hex\"; for (m=0; m<8192; m++) { w = b[m*4] + b[m*4+1]*256 + b[m*4+2]*65536 + b[m*4+3]*16777216; printf \"%%02X\\n\", int(w/(256^bc))%%256 > fn; } close(fn); } }"
-
-echo [4/4] Affichage des premiers mots ...
-riscv-none-elf-objdump -d firmware.elf | findstr /N "<_start>" | head -1
-riscv-none-elf-objdump -d firmware.elf | head -12
+echo [4/4] Desassemblage des premieres instructions ...
+riscv-none-elf-objdump -d firmware.elf > "%TEMP%\disasm.txt"
+findstr /N "<_start>:" "%TEMP%\disasm.txt"
+more +5 "%TEMP%\disasm.txt" | head -10
 
 echo ============================================
 echo  OK ! Fichiers generes :
