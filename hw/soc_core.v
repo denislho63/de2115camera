@@ -1,0 +1,379 @@
+// ============================================================================
+//  soc_core.v — Cœur du SoC RISC-V (PicoRV32 + bus + tous les périphériques)
+//
+//  Extrait de DE2115camera.v pour alléger le top-level.
+//  Ce module reçoit les horloges du PLL externe et tous les signaux
+//  de bord de la DE2-115, et instancie :
+//    CPU, bus arbiter, BRAM, SDRAM, VGA/SRAM, DMA, IRQ, JTAG,
+//    HMI, LCD, UART, I2C, SPI, SD, USB, Caméra D5M.
+// ============================================================================
+`default_nettype none
+
+module soc_core (
+    input  wire        clk_cpu,       // 50 MHz
+    input  wire        sdram_clk,     // 100 MHz
+    input  wire        vga_clk,       // 25 MHz
+    input  wire        d5m_xclk,      // 25 MHz
+    input  wire        rstn,
+
+    // HMI
+    output wire [6:0]  HEX0, HEX1, HEX2, HEX3, HEX4, HEX5, HEX6, HEX7,
+    output wire [17:0] LEDR,
+    output wire [8:0]  LEDG,
+    input  wire [3:0]  KEY,
+    input  wire [17:0] SW,
+
+    // LCD
+    inout  wire [7:0]  LCD_DATA,
+    output wire         LCD_EN, LCD_RS, LCD_RW, LCD_ON, LCD_BLON,
+
+    // UART
+    output wire         UART_TXD,
+    input  wire         UART_RXD,
+
+    // GPIO (UART app sur GPIO[35:34])
+    inout  wire [35:0] GPIO,
+
+    // I2C (bus général)
+    output wire         I2C_SCLK,
+    inout  wire         I2C_SDAT,
+
+    // SD card
+    output wire         SD_CLK,
+    inout  wire         SD_CMD,
+    inout  wire [3:0]   SD_DAT,
+
+    // VGA
+    output wire [7:0]  VGA_R, VGA_G, VGA_B,
+    output wire         VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N,
+
+    // SRAM (frame buffer)
+    output wire [19:0] SRAM_ADDR,
+    output wire         SRAM_CE_N, SRAM_OE_N, SRAM_WE_N, SRAM_LB_N, SRAM_UB_N,
+    inout  wire [15:0]  SRAM_DQ,
+
+    // SDRAM physique
+    output wire [12:0] DRAM_ADDR,
+    output wire [1:0]  DRAM_BA,
+    output wire         DRAM_CAS_N, DRAM_RAS_N, DRAM_WE_N, DRAM_CS_N, DRAM_CKE,
+    output wire [3:0]   DRAM_DQM,
+    inout  wire [31:0]  DRAM_DQ,
+
+    // USB CY7C67200
+    inout  wire [15:0]  OTG_DATA,
+    output wire [1:0]   OTG_ADDR,
+    output wire          OTG_CS_N, OTG_RD_N, OTG_WE_N, OTG_RST_N,
+    input  wire          OTG_INT,
+
+    // Caméra D5M
+    input  wire [11:0]  D5M_D,
+    input  wire          D5M_FVAL, D5M_LVAL, D5M_PIXLCLK, D5M_STROBE,
+    output wire          D5M_RESET_N, D5M_SCLK, D5M_TRIGGER,
+    inout  wire          D5M_SDATA,
+
+    // JTAG
+    input  wire          JTAG_TCK, JTAG_TMS, JTAG_TDI, JTAG_TRST_N,
+    output wire          JTAG_TDO
+);
+
+    //=======================================================
+    //  REG/WIRE declarations internes
+    //=======================================================
+
+    // CPU bus
+    wire        cpu_valid, cpu_ready;
+    wire [31:0] cpu_addr, cpu_wdata, cpu_rdata;
+    wire [3:0]  cpu_wstrb;
+    wire [31:0] cpu_irq;
+
+    // Bus arbiter
+    wire        bus_req, bus_ready, cpu_gnt, dma_gnt;
+    wire [31:0] bus_addr, bus_wdata, bus_rdata;
+    wire [3:0]  bus_wstrb;
+    wire        dma_bus_req, dma_bus_ready;
+    wire [31:0] dma_bus_addr, dma_bus_wdata, dma_bus_rdata;
+    wire [3:0]  dma_bus_wstrb;
+
+    // Decoder selects
+    wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
+         sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
+    wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
+    wire sel_uart_sys, sel_cam;
+
+    // BRAM
+    wire [31:0] bram_rdata, bram_blk_rdata;
+    wire [1:0]  dma_bram_sel;
+    wire        dma_bram_req, dma_bram_we, dma_bram_ready;
+    wire [12:0] dma_bram_addr;
+    wire [31:0] dma_bram_wdata, dma_bram_rdata;
+
+    // VGA/SRAM
+    wire [18:0] vga_fb_addr;
+    wire [15:0] vga_fb_data;
+    wire        vga_fb_valid;
+    wire        dma_sram_req, dma_sram_we, dma_sram_ready;
+    wire [18:0] dma_sram_addr;
+    wire [15:0] dma_sram_wdata;
+
+    // IRQ
+    wire [31:0] irq_rdata;
+    wire        irq_ready, uart_sys_rx_irq, sd_irq, dma_irq, cam_frame_irq;
+
+    // JTAG
+    wire [6:0]  dmi_addr;
+    wire [31:0] dmi_wdata, dmi_rdata;
+    wire [1:0]  dmi_op;
+    wire        dmi_ready;
+
+    // Periph rdata / ready
+    wire [31:0] hmi_rdata, lcd_rdata, uart_sys_rdata, uart_app_rdata;
+    wire [31:0] i2c_m_rdata, i2c_s_rdata, spi_m_rdata, spi_s_rdata;
+    wire [31:0] dma_reg_rdata, vga_dma_rdata, sd_rdata, usb_rdata, cam_rdata;
+    wire        hmi_ready, lcd_ready, uart_sys_ready, uart_app_ready;
+    wire        i2c_m_ready, i2c_s_ready, spi_m_ready, spi_s_ready;
+    wire        dma_reg_ready, sd_ready, usb_ready, cam_ready;
+
+    // SDRAM
+    wire        sdram_req, sdram_ready;
+    wire [31:0] sdram_addr, sdram_wdata, sdram_rdata;
+    wire [3:0]  sdram_wstrb;
+    wire        sdram_ready_100;
+    wire [31:0] sdram_rdata_100;
+
+    // Caméra
+    wire [15:0] cam_fb_data;
+    wire        cam_fb_valid;
+    wire [31:0] cam_fb_addr;
+
+    //=======================================================
+    //  Instanciations
+    //=======================================================
+
+    // ---- PicoRV32 CPU ----
+    picorv32 #(.ENABLE_MUL(1), .ENABLE_DIV(1), .ENABLE_IRQ(1),
+               .PROGADDR_RESET(32'h0000_0000), .STACKADDR(32'h11FF_FFF0)) u_cpu (
+        .clk(clk_cpu), .resetn(rstn),
+        .mem_valid(cpu_valid), .mem_instr(), .mem_ready(cpu_ready),
+        .mem_addr(cpu_addr), .mem_wdata(cpu_wdata), .mem_wstrb(cpu_wstrb),
+        .mem_rdata(cpu_rdata), .irq(cpu_irq), .eoi(), .pc()
+    );
+
+    // ---- Bus arbiter CPU/DMA ----
+    bus_arbiter #(.PRIORITY_DMA(1)) u_arb (
+        .clk(clk_cpu), .rstn(rstn),
+        .cpu_req(cpu_valid), .cpu_addr(cpu_addr), .cpu_wdata(cpu_wdata), .cpu_wstrb(cpu_wstrb),
+        .cpu_gnt(cpu_gnt), .cpu_ready(cpu_ready), .cpu_rdata(cpu_rdata),
+        .dma_req(dma_bus_req), .dma_addr(dma_bus_addr), .dma_wdata(dma_bus_wdata),
+        .dma_wstrb(dma_bus_wstrb), .dma_gnt(dma_gnt), .dma_ready(dma_bus_ready), .dma_rdata(dma_bus_rdata),
+        .bus_req(bus_req), .bus_addr(bus_addr), .bus_wdata(bus_wdata),
+        .bus_wstrb(bus_wstrb), .bus_ready(bus_ready), .bus_rdata(bus_rdata)
+    );
+
+    // ---- Address decoder ----
+    addr_decoder u_dec (.addr(bus_addr),
+        .sel_bram(sel_bram), .sel_sdram(sel_sdram), .sel_gpio(sel_gpio),
+        .sel_uart(sel_uart), .sel_i2c_master(sel_i2c_m), .sel_i2c_slave(sel_i2c_s),
+        .sel_spi_master(sel_spi_m), .sel_spi_slave(sel_spi_s), .sel_dma(sel_dma),
+        .sel_timer(sel_timer), .sel_jtag_uart(sel_jtag_uart));
+    assign sel_hmi     = (bus_addr >= 32'h2000_0000 && bus_addr < 32'h2000_0010);
+    assign sel_lcd     = (bus_addr >= 32'h2000_0600 && bus_addr < 32'h2000_0610);
+    assign sel_usb     = (bus_addr >= 32'h2000_0500 && bus_addr < 32'h2000_0510);
+    assign sel_sd      = (bus_addr >= 32'h2000_0200 && bus_addr < 32'h2000_0220);
+    assign sel_vga_dma = (bus_addr >= 32'h2000_00B0 && bus_addr < 32'h2000_00C0);
+    assign sel_irq     = (bus_addr >= 32'h2000_0400 && bus_addr < 32'h2000_0490);
+    assign sel_uart_sys= (bus_addr >= 32'h2000_0300 && bus_addr < 32'h2000_0310);
+    assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
+    assign sel_cam     = (bus_addr >= 32'h2000_0700 && bus_addr < 32'h2000_0800);
+
+    // ---- BRAM 32 KB ----
+    bram_32k u_bram (.clk(clk_cpu), .we(bus_req && sel_bram && |bus_wstrb),
+        .addr(bus_addr[16:2]), .wdata(bus_wdata), .wstrb(bus_wstrb), .rdata(bram_rdata));
+
+    // ---- 4 blocs BRAM 8 KB ----
+    bram_blocks u_bram_blocks (.clk(clk_cpu), .rstn(rstn),
+        .cpu_sel(sel_bram_blk), .cpu_block(bus_addr[14:13]), .cpu_addr(bus_addr[12:2]),
+        .cpu_wdata(bus_wdata), .cpu_wstrb(bus_wstrb), .cpu_we(bus_req && sel_bram_blk && |bus_wstrb),
+        .cpu_rdata(bram_blk_rdata),
+        .dma_sel(dma_bram_sel), .dma_req(dma_bram_req), .dma_addr(dma_bram_addr),
+        .dma_wdata(dma_bram_wdata), .dma_we(dma_bram_we),
+        .dma_ready(dma_bram_ready), .dma_rdata(dma_bram_rdata));
+
+    // ---- SDRAM controller (100 MHz) ----
+    sdram_bus_if u_sdram_if (
+        .clk_sys(clk_cpu), .rstn(rstn),
+        .req(bus_req && sel_sdram), .addr(bus_addr), .wdata(bus_wdata),
+        .wstrb(bus_wstrb), .ready(sdram_ready), .rdata(sdram_rdata),
+        .sdram_clk(sdram_clk),
+        .sdram_req(sdram_req), .sdram_addr(sdram_addr),
+        .sdram_wdata(sdram_wdata), .sdram_wstrb(sdram_wstrb),
+        .sdram_ready(sdram_ready_100), .sdram_rdata(sdram_rdata_100)
+    );
+
+    sdram_controller #(.CLK_FREQ_HZ(100_000_000)) u_sdram_ctrl (
+        .clk(sdram_clk), .rstn(rstn),
+        .req(sdram_req), .addr(sdram_addr), .wdata(sdram_wdata),
+        .wstrb(sdram_wstrb), .ready(sdram_ready_100), .rdata(sdram_rdata_100),
+        .DRAM_ADDR(DRAM_ADDR), .DRAM_BA(DRAM_BA),
+        .DRAM_CAS_N(DRAM_CAS_N), .DRAM_RAS_N(DRAM_RAS_N),
+        .DRAM_WE_N(DRAM_WE_N), .DRAM_CS_N(DRAM_CS_N),
+        .DRAM_CKE(DRAM_CKE), .DRAM_DQM(DRAM_DQM),
+        .DRAM_DQ(DRAM_DQ)
+    );
+
+    // ---- VGA + SRAM frame buffer ----
+    vga_controller u_vga (.clk(vga_clk), .rstn(rstn),
+        .fb_addr(vga_fb_addr), .fb_data(vga_fb_data), .fb_valid(vga_fb_valid),
+        .vga_r(VGA_R), .vga_g(VGA_G), .vga_b(VGA_B),
+        .vga_hs(VGA_HS), .vga_vs(VGA_VS), .vga_blank_n(VGA_BLANK_N), .vga_sync_n(VGA_SYNC_N));
+
+    sram_interface u_sram (.clk_vga(vga_clk), .clk_sys(clk_cpu), .rstn(rstn),
+        .vga_addr(vga_fb_addr), .vga_data(vga_fb_data), .vga_data_valid(vga_fb_valid),
+        .sys_req(dma_sram_req), .sys_addr(dma_sram_addr), .sys_wdata(dma_sram_wdata),
+        .sys_we(dma_sram_we), .sys_ready(dma_sram_ready), .sys_rdata(),
+        .SRAM_ADDR(SRAM_ADDR), .SRAM_DQ(SRAM_DQ),
+        .SRAM_CE_N(SRAM_CE_N), .SRAM_OE_N(SRAM_OE_N), .SRAM_WE_N(SRAM_WE_N),
+        .SRAM_LB_N(SRAM_LB_N), .SRAM_UB_N(SRAM_UB_N));
+
+    // ---- DMA engine + DMA VGA ----
+    dma_engine u_dma (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_dma), .reg_off(bus_addr[7:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(dma_reg_rdata), .reg_ready(dma_reg_ready),
+        .bus_req(dma_bus_req), .bus_addr(dma_bus_addr), .bus_wdata(dma_bus_wdata),
+        .bus_wstrb(dma_bus_wstrb), .bus_gnt(dma_gnt), .bus_ready(dma_bus_ready), .bus_rdata(dma_bus_rdata),
+        .sd_req(), .sd_addr(), .sd_wdata(), .sd_we(), .sd_ready(1), .sd_rdata(0), .sd_len(),
+        .bram_sel(dma_bram_sel), .bram_req(dma_bram_req), .bram_addr(dma_bram_addr),
+        .bram_wdata(dma_bram_wdata), .bram_we(dma_bram_we),
+        .bram_ready(dma_bram_ready), .bram_rdata(dma_bram_rdata), .irq(dma_irq));
+
+    dma_sram_fill u_dma_vga (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_vga_dma), .reg_off(bus_addr[4:0]),
+        .reg_wdata(bus_wdata), .reg_we(bus_req && |bus_wstrb), .reg_rdata(vga_dma_rdata), .reg_ready(),
+        .sdram_req(), .sdram_addr(), .sdram_ready(1), .sdram_rdata(0),
+        .sram_req(dma_sram_req), .sram_addr(dma_sram_addr), .sram_wdata(dma_sram_wdata),
+        .sram_we(dma_sram_we), .sram_ready(dma_sram_ready), .irq());
+
+    // ---- IRQ controller ----
+    irq_controller u_irq (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_irq && bus_addr < 32'h2000_0490), .reg_off(bus_addr[7:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(irq_rdata), .reg_ready(irq_ready),
+        .vga_vsync(VGA_VS), .uart_sys_rx(uart_sys_rx_irq), .dma_done(dma_irq),
+        .sd_irq(sd_irq), .i2c_master_irq(), .i2c_slave_irq(), .spi_master_irq(),
+        .spi_slave_irq(), .uart_app_rx(), .image_done(cam_frame_irq),
+        .gpio_irq_in({KEY[3],KEY[2],KEY[1],KEY[0]}), .irq_out(cpu_irq));
+
+    // ---- JTAG debug ----
+    jtag_dtm u_dtm (.tck(JTAG_TCK), .trst_n(JTAG_TRST_N), .tms(JTAG_TMS),
+        .tdi(JTAG_TDI), .tdo(JTAG_TDO),
+        .dmi_addr(dmi_addr), .dmi_wdata(dmi_wdata), .dmi_op(dmi_op),
+        .dmi_rdata(dmi_rdata), .dmi_ready(dmi_ready), .dmi_busy());
+    riscv_debug_module u_dm (.clk(clk_cpu), .rstn(rstn),
+        .dmi_addr(dmi_addr), .dmi_wdata(dmi_wdata), .dmi_op(dmi_op),
+        .dmi_rdata(dmi_rdata), .dmi_ready(dmi_ready),
+        .cpu_halt_req(), .cpu_halted(), .cpu_resume_req(), .cpu_reset_req(),
+        .cpu_pc(), .sb_req(), .sb_addr(), .sb_wdata(), .sb_wstrb(), .sb_we(),
+        .sb_ready(1), .sb_rdata(0));
+
+    // ---- HMI ----
+    hmi_periph u_hmi (.clk(clk_cpu), .rstn(rstn),
+        .sel(sel_hmi), .addr(bus_addr[4:0]), .wdata(bus_wdata), .wstrb(bus_wstrb),
+        .we(bus_req && |bus_wstrb), .rdata(hmi_rdata), .ready(hmi_ready),
+        .hex0(HEX0),.hex1(HEX1),.hex2(HEX2),.hex3(HEX3),
+        .hex4(HEX4),.hex5(HEX5),.hex6(HEX6),.hex7(HEX7),
+        .ledr(LEDR), .ledg(LEDG), .key(KEY), .sw(SW), .key_edge_irq());
+
+    // ---- LCD ----
+    lcd_hd44780 u_lcd (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_lcd), .reg_off(bus_addr[3:0]), .reg_wdata(bus_wdata),
+        .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(lcd_rdata), .reg_ready(lcd_ready),
+        .LCD_DATA(LCD_DATA), .LCD_EN(LCD_EN), .LCD_RS(LCD_RS),
+        .LCD_RW(LCD_RW), .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON));
+
+    // ---- UART sys + app ----
+    uart_sys u_uart_sys (.clk(clk_cpu), .rstn(rstn),
+        .sel(sel_uart_sys), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
+        .we(bus_req && |bus_wstrb), .rdata(uart_sys_rdata), .ready(uart_sys_ready),
+        .txd(UART_TXD), .rxd(UART_RXD));
+    uart_periph u_uart_app (.clk(clk_cpu), .rstn(rstn),
+        .sel(sel_uart), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
+        .we(bus_req && |bus_wstrb), .rdata(uart_app_rdata), .ready(uart_app_ready),
+        .txd(GPIO[35]), .rxd(GPIO[34]));
+
+    // ---- I2C / SPI ----
+    i2c_master u_i2c_m (.clk(clk_cpu), .rstn(rstn), .sel(sel_i2c_m), .addr(bus_addr[3:2]),
+        .wdata(bus_wdata), .wstrb(bus_wstrb), .we(bus_req && |bus_wstrb),
+        .rdata(i2c_m_rdata), .ready(i2c_m_ready), .scl(I2C_SCLK), .sda(I2C_SDAT));
+    i2c_slave u_i2c_s (.clk(clk_cpu), .rstn(rstn), .sel(sel_i2c_s), .addr(bus_addr[3:2]),
+        .wdata(bus_wdata), .wstrb(bus_wstrb), .we(bus_req && |bus_wstrb),
+        .rdata(i2c_s_rdata), .ready(i2c_s_ready), .scl(I2C_SCLK), .sda(I2C_SDAT));
+    spi_master u_spi_m (.clk(clk_cpu), .rstn(rstn), .sel(sel_spi_m), .addr(bus_addr[3:2]),
+        .wdata(bus_wdata), .wstrb(bus_wstrb), .we(bus_req && |bus_wstrb),
+        .rdata(spi_m_rdata), .ready(spi_m_ready), .sclk(), .mosi(), .miso(1'b0), .cs_n());
+    spi_slave u_spi_s (.clk(clk_cpu), .rstn(rstn), .sel(sel_spi_s), .addr(bus_addr[3:2]),
+        .wdata(bus_wdata), .wstrb(bus_wstrb), .we(bus_req && |bus_wstrb),
+        .rdata(spi_s_rdata), .ready(spi_s_ready), .sclk(1'b0), .mosi(1'b0), .miso(), .cs_n(1'b1));
+
+    // ---- SD card ----
+    sd_boot_reader u_sd (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_sd), .reg_off(bus_addr[3:0]), .reg_wdata(bus_wdata),
+        .reg_we(bus_req && |bus_wstrb), .reg_rdata(sd_rdata), .reg_ready(sd_ready),
+        .sdram_req(), .sdram_addr(), .sdram_wdata(), .sdram_wstrb(), .sdram_ready(1),
+        .SD_CLK(SD_CLK), .SD_CMD(SD_CMD), .SD_DAT0(SD_DAT[0]), .SD_DAT3(SD_DAT[3]));
+
+    // ---- USB device CY7C67200 ----
+    usb_device_cy7c67200 u_usb (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_usb), .reg_off(bus_addr[3:0]), .reg_wdata(bus_wdata),
+        .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(usb_rdata), .reg_ready(usb_ready), .usb_irq(),
+        .OTG_DATA(OTG_DATA), .OTG_ADDR(OTG_ADDR), .OTG_CS_N(OTG_CS_N),
+        .OTG_RD_N(OTG_RD_N), .OTG_WR_N(OTG_WE_N), .OTG_INT(OTG_INT), .OTG_RST_N(OTG_RST_N));
+
+    // ---- Caméra D5M (OV5640) ----
+    d5m_controller u_d5m (
+        .clk_sys(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_cam), .reg_off(bus_addr[7:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb),
+        .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(cam_rdata), .reg_ready(cam_ready),
+        .frame_done_irq(cam_frame_irq),
+        .D5M_D(D5M_D), .D5M_FVAL(D5M_FVAL), .D5M_LVAL(D5M_LVAL),
+        .D5M_PIXLCLK(D5M_PIXLCLK), .D5M_STROBE(D5M_STROBE),
+        .D5M_RESET_N(D5M_RESET_N), .D5M_SCLK(D5M_SCLK),
+        .D5M_SDATA(D5M_SDATA), .D5M_TRIGGER(D5M_TRIGGER),
+        .D5M_XCLKIN(),  // déjà géré par le wrapper
+        .d5m_xclk(d5m_xclk),
+        .fb_data(cam_fb_data), .fb_valid(cam_fb_valid),
+        .fb_addr(cam_fb_addr), .fb_ready(1'b1)
+    );
+
+    // ---- Read mux ----
+    reg [31:0] bus_rdata_mux;
+    always @(*) begin
+        case (1'b1)
+            sel_bram:      bus_rdata_mux = bram_rdata;
+            sel_bram_blk:  bus_rdata_mux = bram_blk_rdata;
+            sel_sdram:     bus_rdata_mux = sdram_rdata;
+            sel_hmi:       bus_rdata_mux = hmi_rdata;
+            sel_lcd:       bus_rdata_mux = lcd_rdata;
+            sel_uart:      bus_rdata_mux = uart_app_rdata;
+            sel_uart_sys:  bus_rdata_mux = uart_sys_rdata;
+            sel_i2c_m:     bus_rdata_mux = i2c_m_rdata;
+            sel_i2c_s:     bus_rdata_mux = i2c_s_rdata;
+            sel_spi_m:     bus_rdata_mux = spi_m_rdata;
+            sel_spi_s:     bus_rdata_mux = spi_s_rdata;
+            sel_dma:       bus_rdata_mux = dma_reg_rdata;
+            sel_vga_dma:   bus_rdata_mux = vga_dma_rdata;
+            sel_sd:        bus_rdata_mux = sd_rdata;
+            sel_usb:       bus_rdata_mux = usb_rdata;
+            sel_cam:       bus_rdata_mux = cam_rdata;
+            sel_irq:       bus_rdata_mux = irq_rdata;
+            default:       bus_rdata_mux = 32'h0;
+        endcase
+    end
+    assign bus_rdata = bus_rdata_mux;
+    assign bus_ready = 1'b1;
+
+endmodule
+`default_nettype wire
