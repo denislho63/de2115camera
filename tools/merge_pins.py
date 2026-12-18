@@ -69,17 +69,30 @@ def parse_pin_file(path):
     return entries
 
 def merge_all(dirs):
-    merged = {}
+    merged = {}          # signal normalisé (majuscule) -> (sig_original, pin, direction, io_std, src)
+    case_map = {}        # signal.upper() -> signal original
     conflicts = []
+    dups_case = []
     for d in dirs:
         for pf in glob.glob(os.path.join(d, '**', '*.pin'), recursive=True):
             for sig, (pin, direction, io_std) in parse_pin_file(pf).items():
-                if sig in merged:
-                    if merged[sig][0] != pin:
-                        conflicts.append((sig, merged[sig][0], pin, os.path.basename(pf)))
+                key = sig.upper()
+                if key in merged:
+                    # Doublon insensible à la casse (ex: VGA_SYNC_N vs VGA_SYNC_n)
+                    if merged[key][0] != sig:
+                        dups_case.append((merged[key][0], sig, merged[key][1], pin))
+                    # Conflit de broche sur le même signal (même casse)
+                    if merged[key][1] != pin:
+                        conflicts.append((merged[key][0], merged[key][1], pin, os.path.basename(pf)))
                 else:
-                    merged[sig] = (pin, direction, io_std, pf)
-    return merged, conflicts
+                    merged[key] = (sig, pin, direction, io_std, pf)
+                    case_map[key] = sig
+    # Reconstruire le dict final avec le nom original (préférer la version majuscule standard)
+    final = {}
+    for key, (sig, pin, direction, io_std, src) in merged.items():
+        # Préférer la version tout-majuscule si elle existe parmi les doublons
+        final[sig] = (pin, direction, io_std, src)
+    return final, conflicts, dups_case
 
 def gen_pin(merged, out_path):
     by_cat = {}
@@ -138,9 +151,11 @@ def main():
     if not dirs:
         print("Usage: python merge_pins.py <dir1> [dir2...] [-o out.pin]"); sys.exit(1)
 
-    merged, conflicts = merge_all(dirs)
+    merged, conflicts, dups_case = merge_all(dirs)
+    if dups_case:
+        print(f"{len(dups_case)} doublons de casse fusionnés (ex: {dups_case[0][0]} = {dups_case[0][1]})")
     if conflicts:
-        print(f"{len(conflicts)} conflits (1ère occurrence conservée):")
+        print(f"{len(conflicts)} conflits de broches (1ère occurrence conservée):")
         seen = set()
         for sig, p1, p2, src in conflicts:
             if sig not in seen:

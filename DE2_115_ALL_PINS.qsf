@@ -425,14 +425,10 @@ set_location_assignment PIN_AC14 -to SD_DAT[3]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SD_DAT[3]
 set_location_assignment PIN_AF14 -to SD_WP_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SD_WP_N
-set_location_assignment PIN_AF14 -to SD_WP_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SD_WP_n
 
 # ===== VGA =====
 set_location_assignment PIN_F11 -to VGA_BLANK_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_BLANK_N
-set_location_assignment PIN_F11 -to VGA_BLANK_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_BLANK_n
 set_location_assignment PIN_B10 -to VGA_B[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_B[0]
 set_location_assignment PIN_A10 -to VGA_B[1]
@@ -487,8 +483,6 @@ set_location_assignment PIN_H10 -to VGA_R[7]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_R[7]
 set_location_assignment PIN_C10 -to VGA_SYNC_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_SYNC_N
-set_location_assignment PIN_C10 -to VGA_SYNC_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_SYNC_n
 set_location_assignment PIN_C13 -to VGA_VS
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_VS
 
@@ -725,8 +719,6 @@ set_location_assignment PIN_E5 -to TD_HS
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to TD_HS
 set_location_assignment PIN_G7 -to TD_RESET_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to TD_RESET_N
-set_location_assignment PIN_G7 -to TD_RESET_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to TD_RESET_n
 set_location_assignment PIN_E4 -to TD_VS
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to TD_VS
 
@@ -741,16 +733,10 @@ set_location_assignment PIN_C3 -to OTG_A[1]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_A[1]
 set_location_assignment PIN_A3 -to OTG_CS_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_CS_N
-set_location_assignment PIN_A3 -to OTG_CS_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_CS_n
 set_location_assignment PIN_C4 -to OTG_DACK_N[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_DACK_N[0]
 set_location_assignment PIN_D4 -to OTG_DACK_N[1]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_DACK_N[1]
-set_location_assignment PIN_C4 -to OTG_DACK_n[0]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_DACK_n[0]
-set_location_assignment PIN_D4 -to OTG_DACK_n[1]
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_DACK_n[1]
 set_location_assignment PIN_J6 -to OTG_DATA[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_DATA[0]
 set_location_assignment PIN_G1 -to OTG_DATA[10]
@@ -807,8 +793,6 @@ set_location_assignment PIN_C5 -to OTG_RST_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_RST_N
 set_location_assignment PIN_A4 -to OTG_WE_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_WE_N
-set_location_assignment PIN_A4 -to OTG_WE_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_WE_n
 set_location_assignment PIN_A4 -to OTG_WR_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to OTG_WR_N
 
@@ -849,16 +833,12 @@ set_location_assignment PIN_R4 -to DRAM_BA[1]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_BA[1]
 set_location_assignment PIN_V7 -to DRAM_CAS_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CAS_N
-set_location_assignment PIN_V7 -to DRAM_CAS_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CAS_n
 set_location_assignment PIN_AA6 -to DRAM_CKE
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CKE
 set_location_assignment PIN_AE5 -to DRAM_CLK
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CLK
 set_location_assignment PIN_T4 -to DRAM_CS_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CS_N
-set_location_assignment PIN_T4 -to DRAM_CS_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_CS_n
 set_location_assignment PIN_U2 -to DRAM_DQM[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_DQM[0]
 set_location_assignment PIN_W4 -to DRAM_DQM[1]
@@ -933,12 +913,8 @@ set_location_assignment PIN_Y4 -to DRAM_DQ[9]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_DQ[9]
 set_location_assignment PIN_U6 -to DRAM_RAS_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_RAS_N
-set_location_assignment PIN_U6 -to DRAM_RAS_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_RAS_n
 set_location_assignment PIN_V6 -to DRAM_WE_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_WE_N
-set_location_assignment PIN_V6 -to DRAM_WE_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_WE_n
 
 # ===== SRAM =====
 set_location_assignment PIN_AB7 -to SRAM_ADDR[0]
@@ -983,8 +959,6 @@ set_location_assignment PIN_T7 -to SRAM_ADDR[9]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_ADDR[9]
 set_location_assignment PIN_AF8 -to SRAM_CE_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_CE_N
-set_location_assignment PIN_AF8 -to SRAM_CE_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_CE_n
 set_location_assignment PIN_AH3 -to SRAM_DQ[0]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_DQ[0]
 set_location_assignment PIN_AE2 -to SRAM_DQ[10]
@@ -1019,20 +993,12 @@ set_location_assignment PIN_AD2 -to SRAM_DQ[9]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_DQ[9]
 set_location_assignment PIN_AD4 -to SRAM_LB_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_LB_N
-set_location_assignment PIN_AD4 -to SRAM_LB_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_LB_n
 set_location_assignment PIN_AD5 -to SRAM_OE_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_OE_N
-set_location_assignment PIN_AD5 -to SRAM_OE_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_OE_n
 set_location_assignment PIN_AC4 -to SRAM_UB_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_UB_N
-set_location_assignment PIN_AC4 -to SRAM_UB_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_UB_n
 set_location_assignment PIN_AE8 -to SRAM_WE_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_WE_N
-set_location_assignment PIN_AE8 -to SRAM_WE_n
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to SRAM_WE_n
 
 # ===== FLASH =====
 set_location_assignment PIN_AG12 -to FLASH_ADDR[0]
@@ -1381,20 +1347,12 @@ set_location_assignment PIN_J27 -to HSMC_CLKIN_P1
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKIN_P1
 set_location_assignment PIN_Y27 -to HSMC_CLKIN_P2
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKIN_P2
-set_location_assignment PIN_J27 -to HSMC_CLKIN_p1
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKIN_p1
-set_location_assignment PIN_Y27 -to HSMC_CLKIN_p2
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKIN_p2
 set_location_assignment PIN_AD28 -to HSMC_CLKOUT0
 set_instance_assignment -name IO_STANDARD "2.5 V" -to HSMC_CLKOUT0
 set_location_assignment PIN_G23 -to HSMC_CLKOUT_P1
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKOUT_P1
 set_location_assignment PIN_V23 -to HSMC_CLKOUT_P2
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKOUT_P2
-set_location_assignment PIN_G23 -to HSMC_CLKOUT_p1
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKOUT_p1
-set_location_assignment PIN_V23 -to HSMC_CLKOUT_p2
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_CLKOUT_p2
 set_location_assignment PIN_AE26 -to HSMC_D[0]
 set_instance_assignment -name IO_STANDARD "2.5 V" -to HSMC_D[0]
 set_location_assignment PIN_AE28 -to HSMC_D[1]
@@ -1437,40 +1395,6 @@ set_location_assignment PIN_R25 -to HSMC_RX_D_P[8]
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_P[8]
 set_location_assignment PIN_T25 -to HSMC_RX_D_P[9]
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_P[9]
-set_location_assignment PIN_F24 -to HSMC_RX_D_p[0]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[0]
-set_location_assignment PIN_U25 -to HSMC_RX_D_p[10]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[10]
-set_location_assignment PIN_L21 -to HSMC_RX_D_p[11]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[11]
-set_location_assignment PIN_N25 -to HSMC_RX_D_p[12]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[12]
-set_location_assignment PIN_P25 -to HSMC_RX_D_p[13]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[13]
-set_location_assignment PIN_P21 -to HSMC_RX_D_p[14]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[14]
-set_location_assignment PIN_R22 -to HSMC_RX_D_p[15]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[15]
-set_location_assignment PIN_T21 -to HSMC_RX_D_p[16]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[16]
-set_location_assignment PIN_D26 -to HSMC_RX_D_p[1]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[1]
-set_location_assignment PIN_F26 -to HSMC_RX_D_p[2]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[2]
-set_location_assignment PIN_G25 -to HSMC_RX_D_p[3]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[3]
-set_location_assignment PIN_H25 -to HSMC_RX_D_p[4]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[4]
-set_location_assignment PIN_K25 -to HSMC_RX_D_p[5]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[5]
-set_location_assignment PIN_L23 -to HSMC_RX_D_p[6]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[6]
-set_location_assignment PIN_M25 -to HSMC_RX_D_p[7]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[7]
-set_location_assignment PIN_R25 -to HSMC_RX_D_p[8]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[8]
-set_location_assignment PIN_T25 -to HSMC_RX_D_p[9]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_RX_D_p[9]
 set_location_assignment PIN_D27 -to HSMC_TX_D_P[0]
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_P[0]
 set_location_assignment PIN_J25 -to HSMC_TX_D_P[10]
@@ -1505,40 +1429,6 @@ set_location_assignment PIN_J23 -to HSMC_TX_D_P[8]
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_P[8]
 set_location_assignment PIN_P27 -to HSMC_TX_D_P[9]
 set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_P[9]
-set_location_assignment PIN_D27 -to HSMC_TX_D_p[0]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[0]
-set_location_assignment PIN_J25 -to HSMC_TX_D_p[10]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[10]
-set_location_assignment PIN_L27 -to HSMC_TX_D_p[11]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[11]
-set_location_assignment PIN_V25 -to HSMC_TX_D_p[12]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[12]
-set_location_assignment PIN_R27 -to HSMC_TX_D_p[13]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[13]
-set_location_assignment PIN_U27 -to HSMC_TX_D_p[14]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[14]
-set_location_assignment PIN_V27 -to HSMC_TX_D_p[15]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[15]
-set_location_assignment PIN_U22 -to HSMC_TX_D_p[16]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[16]
-set_location_assignment PIN_E27 -to HSMC_TX_D_p[1]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[1]
-set_location_assignment PIN_F27 -to HSMC_TX_D_p[2]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[2]
-set_location_assignment PIN_G27 -to HSMC_TX_D_p[3]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[3]
-set_location_assignment PIN_K27 -to HSMC_TX_D_p[4]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[4]
-set_location_assignment PIN_M27 -to HSMC_TX_D_p[5]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[5]
-set_location_assignment PIN_K21 -to HSMC_TX_D_p[6]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[6]
-set_location_assignment PIN_H23 -to HSMC_TX_D_p[7]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[7]
-set_location_assignment PIN_J23 -to HSMC_TX_D_p[8]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[8]
-set_location_assignment PIN_P27 -to HSMC_TX_D_p[9]
-set_instance_assignment -name IO_STANDARD "LVDS" -to HSMC_TX_D_p[9]
 
 # ===== EX_IO/EJTAG =====
 set_location_assignment PIN_J10 -to EX_IO[0]
