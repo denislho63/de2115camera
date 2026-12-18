@@ -64,7 +64,7 @@ module sd_boot_reader (
             byte_cnt <= 0; sdram_req <= 0; sdram_addr <= 0;
             sdram_wdata <= 0; sdram_wstrb <= 0;
         end else begin
-            clk_div <= clk_div + 1;
+            clk_div <= clk_div + 8'd1;
             reg_ready <= 1;
 
             // Accès registres CPU
