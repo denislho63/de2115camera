@@ -39,7 +39,7 @@ module dma_sram_fill (
     reg busy, done;
     reg [1:0] state;
 
-    localparam S_IDLE=0, S_READ=1, S_WRITE=2, S_DONE=3;
+    localparam S_IDLE=0, S_READ=1, S_WRITE=2, S_WRITE2=3, S_DONE=4;
 
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
