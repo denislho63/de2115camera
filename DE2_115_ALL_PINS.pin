@@ -1,0 +1,857 @@
+ -- ==========================================================================
+ -- DE2-115 — FICHIER .pin EXHAUSTIF (tous les périphériques)
+ -- Généré par tools/merge_pins.py à partir de tous les .pin du SystemCD
+ -- Sources : TRDB-D5M DE2_115_CAMERA + DE2_115_demonstrations (19 projets)
+ -- ==========================================================================
+ -- 778 signaux assignés, organisés par catégorie
+
+
+ -- ===================== CLOCK =====================
+
+CLOCK2_50                   : AG14    : input  : 3.3-V LVTTL       :
+CLOCK3_50                   : AG15    : input  : 3.3-V LVTTL       :
+CLOCK_50                    : Y2      : input  : 3.3-V LVTTL       :
+ENETCLK_25                  : A14     : input  : 3.3-V LVTTL       :
+SMA_CLKIN                   : AH14    : input  : 3.3-V LVTTL       :
+SMA_CLKOUT                  : AE23    : output : 3.3-V LVTTL       :
+TD_CLK27                    : B14     : input  : 3.3-V LVTTL       :
+
+ -- ===================== BUTTONS/SW =====================
+
+KEYON                       : P26     : output : 3.3-V LVTTL       :
+KEY[0]                      : M23     : input  : 3.3-V LVTTL       :
+KEY[1]                      : M21     : input  : 3.3-V LVTTL       :
+KEY[2]                      : N21     : input  : 3.3-V LVTTL       :
+KEY[3]                      : R24     : input  : 3.3-V LVTTL       :
+SW[0]                       : AB28    : input  : 3.3-V LVTTL       :
+SW[10]                      : AC24    : input  : 3.3-V LVTTL       :
+SW[11]                      : AB24    : input  : 3.3-V LVTTL       :
+SW[12]                      : AB23    : input  : 3.3-V LVTTL       :
+SW[13]                      : AA24    : input  : 3.3-V LVTTL       :
+SW[14]                      : AA23    : input  : 3.3-V LVTTL       :
+SW[15]                      : AA22    : input  : 3.3-V LVTTL       :
+SW[16]                      : Y24     : input  : 3.3-V LVTTL       :
+SW[17]                      : Y23     : input  : 3.3-V LVTTL       :
+SW[1]                       : AC28    : input  : 3.3-V LVTTL       :
+SW[2]                       : AC27    : input  : 3.3-V LVTTL       :
+SW[3]                       : AD27    : input  : 3.3-V LVTTL       :
+SW[4]                       : AB27    : input  : 3.3-V LVTTL       :
+SW[5]                       : AC26    : input  : 3.3-V LVTTL       :
+SW[6]                       : AD26    : input  : 3.3-V LVTTL       :
+SW[7]                       : AB26    : input  : 3.3-V LVTTL       :
+SW[8]                       : AC25    : input  : 3.3-V LVTTL       :
+SW[9]                       : AB25    : input  : 3.3-V LVTTL       :
+
+ -- ===================== LED =====================
+
+LEDG[0]                     : E21     : output : 2.5 V             :
+LEDG[1]                     : E22     : output : 2.5 V             :
+LEDG[2]                     : E25     : output : 2.5 V             :
+LEDG[3]                     : E24     : output : 2.5 V             :
+LEDG[4]                     : H21     : output : 2.5 V             :
+LEDG[5]                     : G20     : output : 2.5 V             :
+LEDG[6]                     : G22     : output : 2.5 V             :
+LEDG[7]                     : G21     : output : 2.5 V             :
+LEDG[8]                     : F17     : output : 2.5 V             :
+LEDR[0]                     : G19     : output : 2.5 V             :
+LEDR[10]                    : J15     : output : 2.5 V             :
+LEDR[11]                    : H16     : output : 2.5 V             :
+LEDR[12]                    : J16     : output : 2.5 V             :
+LEDR[13]                    : H17     : output : 2.5 V             :
+LEDR[14]                    : F15     : output : 2.5 V             :
+LEDR[15]                    : G15     : output : 2.5 V             :
+LEDR[16]                    : G16     : output : 2.5 V             :
+LEDR[17]                    : H15     : output : 2.5 V             :
+LEDR[1]                     : F19     : output : 2.5 V             :
+LEDR[2]                     : E19     : output : 2.5 V             :
+LEDR[3]                     : F21     : output : 2.5 V             :
+LEDR[4]                     : F18     : output : 2.5 V             :
+LEDR[5]                     : E18     : output : 2.5 V             :
+LEDR[6]                     : J19     : output : 2.5 V             :
+LEDR[7]                     : H19     : output : 2.5 V             :
+LEDR[8]                     : J17     : output : 2.5 V             :
+LEDR[9]                     : G17     : output : 2.5 V             :
+
+ -- ===================== 7-SEG =====================
+
+HEX0[0]                     : G18     : output : 2.5 V             :
+HEX0[1]                     : F22     : output : 2.5 V             :
+HEX0[2]                     : E17     : output : 2.5 V             :
+HEX0[3]                     : L26     : output : 3.3-V LVTTL       :
+HEX0[4]                     : L25     : output : 3.3-V LVTTL       :
+HEX0[5]                     : J22     : output : 3.3-V LVTTL       :
+HEX0[6]                     : H22     : output : 3.3-V LVTTL       :
+HEX0_D[0]                   : G18     : output : 2.5 V             :
+HEX0_D[1]                   : F22     : output : 2.5 V             :
+HEX0_D[2]                   : E17     : output : 2.5 V             :
+HEX0_D[3]                   : L26     : output : 2.5 V             :
+HEX0_D[4]                   : L25     : output : 2.5 V             :
+HEX0_D[5]                   : J22     : output : 2.5 V             :
+HEX0_D[6]                   : H22     : output : 2.5 V             :
+HEX1[0]                     : M24     : output : 3.3-V LVTTL       :
+HEX1[1]                     : Y22     : output : 3.3-V LVTTL       :
+HEX1[2]                     : W21     : output : 3.3-V LVTTL       :
+HEX1[3]                     : W22     : output : 3.3-V LVTTL       :
+HEX1[4]                     : W25     : output : 3.3-V LVTTL       :
+HEX1[5]                     : U23     : output : 3.3-V LVTTL       :
+HEX1[6]                     : U24     : output : 3.3-V LVTTL       :
+HEX1_D[0]                   : M24     : output : 2.5 V             :
+HEX1_D[1]                   : Y22     : output : 2.5 V             :
+HEX1_D[2]                   : W21     : output : 2.5 V             :
+HEX1_D[3]                   : W22     : output : 2.5 V             :
+HEX1_D[4]                   : W25     : output : 2.5 V             :
+HEX1_D[5]                   : U23     : output : 2.5 V             :
+HEX1_D[6]                   : U24     : output : 2.5 V             :
+HEX2[0]                     : AA25    : output : 3.3-V LVTTL       :
+HEX2[1]                     : AA26    : output : 3.3-V LVTTL       :
+HEX2[2]                     : Y25     : output : 3.3-V LVTTL       :
+HEX2[3]                     : W26     : output : 3.3-V LVTTL       :
+HEX2[4]                     : Y26     : output : 3.3-V LVTTL       :
+HEX2[5]                     : W27     : output : 3.3-V LVTTL       :
+HEX2[6]                     : W28     : output : 3.3-V LVTTL       :
+HEX2_D[0]                   : AA25    : output : 2.5 V             :
+HEX2_D[1]                   : AA26    : output : 2.5 V             :
+HEX2_D[2]                   : Y25     : output : 2.5 V             :
+HEX2_D[3]                   : W26     : output : 2.5 V             :
+HEX2_D[4]                   : Y26     : output : 2.5 V             :
+HEX2_D[5]                   : W27     : output : 2.5 V             :
+HEX2_D[6]                   : W28     : output : 2.5 V             :
+HEX3[0]                     : V21     : output : 3.3-V LVTTL       :
+HEX3[1]                     : U21     : output : 3.3-V LVTTL       :
+HEX3[2]                     : AB20    : output : 3.3-V LVTTL       :
+HEX3[3]                     : AA21    : output : 3.3-V LVTTL       :
+HEX3[4]                     : AD24    : output : 3.3-V LVTTL       :
+HEX3[5]                     : AF23    : output : 3.3-V LVTTL       :
+HEX3[6]                     : Y19     : output : 3.3-V LVTTL       :
+HEX3_D[0]                   : V21     : output : 2.5 V             :
+HEX3_D[1]                   : U21     : output : 2.5 V             :
+HEX3_D[2]                   : AB20    : output : 3.3-V LVTTL       :
+HEX3_D[3]                   : AA21    : output : 3.3-V LVTTL       :
+HEX3_D[4]                   : AD24    : output : 3.3-V LVTTL       :
+HEX3_D[5]                   : AF23    : output : 3.3-V LVTTL       :
+HEX3_D[6]                   : Y19     : output : 3.3-V LVTTL       :
+HEX4[0]                     : AB19    : output : 3.3-V LVTTL       :
+HEX4[1]                     : AA19    : output : 3.3-V LVTTL       :
+HEX4[2]                     : AG21    : output : 3.3-V LVTTL       :
+HEX4[3]                     : AH21    : output : 3.3-V LVTTL       :
+HEX4[4]                     : AE19    : output : 3.3-V LVTTL       :
+HEX4[5]                     : AF19    : output : 3.3-V LVTTL       :
+HEX4[6]                     : AE18    : output : 3.3-V LVTTL       :
+HEX4_D[0]                   : AB19    : output : 3.3-V LVTTL       :
+HEX4_D[1]                   : AA19    : output : 3.3-V LVTTL       :
+HEX4_D[2]                   : AG21    : output : 3.3-V LVTTL       :
+HEX4_D[3]                   : AH21    : output : 3.3-V LVTTL       :
+HEX4_D[4]                   : AE19    : output : 3.3-V LVTTL       :
+HEX4_D[5]                   : AF19    : output : 3.3-V LVTTL       :
+HEX4_D[6]                   : AE18    : output : 3.3-V LVTTL       :
+HEX5[0]                     : AD18    : output : 3.3-V LVTTL       :
+HEX5[1]                     : AC18    : output : 3.3-V LVTTL       :
+HEX5[2]                     : AB18    : output : 3.3-V LVTTL       :
+HEX5[3]                     : AH19    : output : 3.3-V LVTTL       :
+HEX5[4]                     : AG19    : output : 3.3-V LVTTL       :
+HEX5[5]                     : AF18    : output : 3.3-V LVTTL       :
+HEX5[6]                     : AH18    : output : 3.3-V LVTTL       :
+HEX5_D[0]                   : AD18    : output : 3.3-V LVTTL       :
+HEX5_D[1]                   : AC18    : output : 3.3-V LVTTL       :
+HEX5_D[2]                   : AB18    : output : 3.3-V LVTTL       :
+HEX5_D[3]                   : AH19    : output : 3.3-V LVTTL       :
+HEX5_D[4]                   : AG19    : output : 3.3-V LVTTL       :
+HEX5_D[5]                   : AF18    : output : 3.3-V LVTTL       :
+HEX5_D[6]                   : AH18    : output : 3.3-V LVTTL       :
+HEX6[0]                     : AA17    : output : 3.3-V LVTTL       :
+HEX6[1]                     : AB16    : output : 3.3-V LVTTL       :
+HEX6[2]                     : AA16    : output : 3.3-V LVTTL       :
+HEX6[3]                     : AB17    : output : 3.3-V LVTTL       :
+HEX6[4]                     : AB15    : output : 3.3-V LVTTL       :
+HEX6[5]                     : AA15    : output : 3.3-V LVTTL       :
+HEX6[6]                     : AC17    : output : 3.3-V LVTTL       :
+HEX6_D[0]                   : AA17    : output : 3.3-V LVTTL       :
+HEX6_D[1]                   : AB16    : output : 3.3-V LVTTL       :
+HEX6_D[2]                   : AA16    : output : 3.3-V LVTTL       :
+HEX6_D[3]                   : AB17    : output : 3.3-V LVTTL       :
+HEX6_D[4]                   : AB15    : output : 3.3-V LVTTL       :
+HEX6_D[5]                   : AA15    : output : 3.3-V LVTTL       :
+HEX6_D[6]                   : AC17    : output : 3.3-V LVTTL       :
+HEX7[0]                     : AD17    : output : 3.3-V LVTTL       :
+HEX7[1]                     : AE17    : output : 3.3-V LVTTL       :
+HEX7[2]                     : AG17    : output : 3.3-V LVTTL       :
+HEX7[3]                     : AH17    : output : 3.3-V LVTTL       :
+HEX7[4]                     : AF17    : output : 3.3-V LVTTL       :
+HEX7[5]                     : AG18    : output : 3.3-V LVTTL       :
+HEX7[6]                     : AA14    : output : 3.3-V LVTTL       :
+HEX7_D[0]                   : AD17    : output : 3.3-V LVTTL       :
+HEX7_D[1]                   : AE17    : output : 3.3-V LVTTL       :
+HEX7_D[2]                   : AG17    : output : 3.3-V LVTTL       :
+HEX7_D[3]                   : AH17    : output : 3.3-V LVTTL       :
+HEX7_D[4]                   : AF17    : output : 3.3-V LVTTL       :
+HEX7_D[5]                   : AG18    : output : 3.3-V LVTTL       :
+HEX7_D[6]                   : AA14    : output : 3.3-V LVTTL       :
+
+ -- ===================== LCD =====================
+
+LCD_BLON                    : L6      : output : 3.3-V LVTTL       :
+LCD_DATA[0]                 : L3      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[1]                 : L1      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[2]                 : L2      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[3]                 : K7      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[4]                 : K1      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[5]                 : K2      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[6]                 : M3      : bidir  : 3.3-V LVTTL       :
+LCD_DATA[7]                 : M5      : bidir  : 3.3-V LVTTL       :
+LCD_EN                      : L4      : output : 3.3-V LVTTL       :
+LCD_ON                      : L5      : output : 3.3-V LVTTL       :
+LCD_RS                      : M2      : output : 3.3-V LVTTL       :
+LCD_RW                      : M1      : output : 3.3-V LVTTL       :
+
+ -- ===================== UART =====================
+
+UART_CTS                    : G14     : output : 3.3-V LVTTL       :
+UART_RTS                    : J13     : input  : 3.3-V LVTTL       :
+UART_RXD                    : G12     : input  : 3.3-V LVTTL       :
+UART_TXD                    : G9      : output : 3.3-V LVTTL       :
+
+ -- ===================== PS2 =====================
+
+PS2_CLK                     : G6      : bidir  : 3.3-V LVTTL       :
+PS2_CLK2                    : G5      : bidir  : 3.3-V LVTTL       :
+PS2_DAT                     : H5      : bidir  : 3.3-V LVTTL       :
+PS2_DAT2                    : F5      : bidir  : 3.3-V LVTTL       :
+PS2_KBCLK                   : G6      : bidir  : 3.3-V LVTTL       :
+PS2_KBDAT                   : H5      : bidir  : 3.3-V LVTTL       :
+PS2_MSCLK                   : G5      : bidir  : 3.3-V LVTTL       :
+PS2_MSDAT                   : F5      : bidir  : 3.3-V LVTTL       :
+
+ -- ===================== SD CARD =====================
+
+SD_CLK                      : AE13    : output : 3.3-V LVTTL       :
+SD_CMD                      : AD14    : bidir  : 3.3-V LVTTL       :
+SD_DAT[0]                   : AE14    : bidir  : 3.3-V LVTTL       :
+SD_DAT[1]                   : AF13    : bidir  : 3.3-V LVTTL       :
+SD_DAT[2]                   : AB14    : bidir  : 3.3-V LVTTL       :
+SD_DAT[3]                   : AC14    : bidir  : 3.3-V LVTTL       :
+SD_WP_N                     : AF14    : input  : 3.3-V LVTTL       :
+SD_WP_n                     : AF14    : input  : 3.3-V LVTTL       :
+
+ -- ===================== VGA =====================
+
+VGA_BLANK_N                 : F11     : output : 3.3-V LVTTL       :
+VGA_BLANK_n                 : F11     : output : 3.3-V LVTTL       :
+VGA_B[0]                    : B10     : output : 3.3-V LVTTL       :
+VGA_B[1]                    : A10     : output : 3.3-V LVTTL       :
+VGA_B[2]                    : C11     : output : 3.3-V LVTTL       :
+VGA_B[3]                    : B11     : output : 3.3-V LVTTL       :
+VGA_B[4]                    : A11     : output : 3.3-V LVTTL       :
+VGA_B[5]                    : C12     : output : 3.3-V LVTTL       :
+VGA_B[6]                    : D11     : output : 3.3-V LVTTL       :
+VGA_B[7]                    : D12     : output : 3.3-V LVTTL       :
+VGA_CLK                     : A12     : output : 3.3-V LVTTL       :
+VGA_G[0]                    : G8      : output : 3.3-V LVTTL       :
+VGA_G[1]                    : G11     : output : 3.3-V LVTTL       :
+VGA_G[2]                    : F8      : output : 3.3-V LVTTL       :
+VGA_G[3]                    : H12     : output : 3.3-V LVTTL       :
+VGA_G[4]                    : C8      : output : 3.3-V LVTTL       :
+VGA_G[5]                    : B8      : output : 3.3-V LVTTL       :
+VGA_G[6]                    : F10     : output : 3.3-V LVTTL       :
+VGA_G[7]                    : C9      : output : 3.3-V LVTTL       :
+VGA_HS                      : G13     : output : 3.3-V LVTTL       :
+VGA_R[0]                    : E12     : output : 3.3-V LVTTL       :
+VGA_R[1]                    : E11     : output : 3.3-V LVTTL       :
+VGA_R[2]                    : D10     : output : 3.3-V LVTTL       :
+VGA_R[3]                    : F12     : output : 3.3-V LVTTL       :
+VGA_R[4]                    : G10     : output : 3.3-V LVTTL       :
+VGA_R[5]                    : J12     : output : 3.3-V LVTTL       :
+VGA_R[6]                    : H8      : output : 3.3-V LVTTL       :
+VGA_R[7]                    : H10     : output : 3.3-V LVTTL       :
+VGA_SYNC_N                  : C10     : output : 3.3-V LVTTL       :
+VGA_SYNC_n                  : C10     : output : 3.3-V LVTTL       :
+VGA_VS                      : C13     : output : 3.3-V LVTTL       :
+
+ -- ===================== AUDIO =====================
+
+AUD_ADCDAT                  : D2      : input  : 3.3-V LVTTL       :
+AUD_ADCLRCK                 : C2      : bidir  : 3.3-V LVTTL       :
+AUD_BCLK                    : F2      : bidir  : 3.3-V LVTTL       :
+AUD_DACDAT                  : D1      : output : 3.3-V LVTTL       :
+AUD_DACLRCK                 : E3      : bidir  : 3.3-V LVTTL       :
+AUD_XCK                     : E1      : output : 3.3-V LVTTL       :
+
+ -- ===================== I2C =====================
+
+EEP_I2C_SCL                 : D14     : output : 3.3-V LVTTL       :
+EEP_I2C_SCLK                : D14     : output : 3.3-V LVTTL       :
+EEP_I2C_SDA                 : E14     : bidir  : 3.3-V LVTTL       :
+EEP_I2C_SDAT                : E14     : bidir  : 3.3-V LVTTL       :
+I2C_SCL                     : B7      : output : 3.3-V LVTTL       :
+I2C_SCLK                    : B7      : output : 3.3-V LVTTL       :
+I2C_SDA                     : A8      : bidir  : 3.3-V LVTTL       :
+I2C_SDAT                    : A8      : bidir  : 3.3-V LVTTL       :
+
+ -- ===================== ETHERNET =====================
+
+ENET0_GTX_CLK               : A17     : output : 2.5 V             :
+ENET0_INT_N                 : A21     : input  : 2.5 V             :
+ENET0_LINK100               : C14     : input  : 3.3-V LVTTL       :
+ENET0_MDC                   : C20     : output : 2.5 V             :
+ENET0_MDIO                  : B21     : bidir  : 2.5 V             :
+ENET0_RST_N                 : C19     : output : 2.5 V             :
+ENET0_RX_CLK                : A15     : input  : 2.5 V             :
+ENET0_RX_COL                : E15     : input  : 2.5 V             :
+ENET0_RX_CRS                : D15     : input  : 2.5 V             :
+ENET0_RX_DATA[0]            : C16     : input  : 2.5 V             :
+ENET0_RX_DATA[1]            : D16     : input  : 2.5 V             :
+ENET0_RX_DATA[2]            : D17     : input  : 2.5 V             :
+ENET0_RX_DATA[3]            : C15     : input  : 2.5 V             :
+ENET0_RX_DV                 : C17     : input  : 2.5 V             :
+ENET0_RX_ER                 : D18     : input  : 2.5 V             :
+ENET0_TX_CLK                : B17     : input  : 2.5 V             :
+ENET0_TX_DATA[0]            : C18     : output : 2.5 V             :
+ENET0_TX_DATA[1]            : D19     : output : 2.5 V             :
+ENET0_TX_DATA[2]            : A19     : output : 2.5 V             :
+ENET0_TX_DATA[3]            : B19     : output : 2.5 V             :
+ENET0_TX_EN                 : A18     : output : 2.5 V             :
+ENET0_TX_ER                 : B18     : output : 2.5 V             :
+ENET1_GTX_CLK               : C23     : output : 2.5 V             :
+ENET1_INT_N                 : D24     : input  : 2.5 V             :
+ENET1_LINK100               : D13     : input  : 3.3-V LVTTL       :
+ENET1_MDC                   : D23     : output : 2.5 V             :
+ENET1_MDIO                  : D25     : bidir  : 2.5 V             :
+ENET1_RST_N                 : D22     : output : 2.5 V             :
+ENET1_RX_CLK                : B15     : input  : 2.5 V             :
+ENET1_RX_COL                : B22     : input  : 2.5 V             :
+ENET1_RX_CRS                : D20     : input  : 2.5 V             :
+ENET1_RX_DATA[0]            : B23     : input  : 2.5 V             :
+ENET1_RX_DATA[1]            : C21     : input  : 2.5 V             :
+ENET1_RX_DATA[2]            : A23     : input  : 2.5 V             :
+ENET1_RX_DATA[3]            : D21     : input  : 2.5 V             :
+ENET1_RX_DV                 : A22     : input  : 2.5 V             :
+ENET1_RX_ER                 : C24     : input  : 2.5 V             :
+ENET1_TX_CLK                : C22     : input  : 2.5 V             :
+ENET1_TX_DATA[0]            : C25     : output : 2.5 V             :
+ENET1_TX_DATA[1]            : A26     : output : 2.5 V             :
+ENET1_TX_DATA[2]            : B26     : output : 2.5 V             :
+ENET1_TX_DATA[3]            : C26     : output : 2.5 V             :
+ENET1_TX_EN                 : B25     : output : 2.5 V             :
+ENET1_TX_ER                 : A25     : output : 2.5 V             :
+NET0_GTX_CLK                : A17     : output : 2.5 V             :
+NET0_INT_n                  : A21     : input  : 2.5 V             :
+NET0_LINK100                : C14     : input  : 3.3-V LVTTL       :
+NET0_MDC                    : C20     : output : 2.5 V             :
+NET0_MDIO                   : B21     : input  : 2.5 V             :
+NET0_RESET_n                : C19     : output : 2.5 V             :
+NET0_RX_CLK                 : A15     : input  : 2.5 V             :
+NET0_RX_COL                 : E15     : input  : 2.5 V             :
+NET0_RX_CRS                 : D15     : input  : 2.5 V             :
+NET0_RX_DATA[0]             : C16     : input  : 2.5 V             :
+NET0_RX_DATA[1]             : D16     : input  : 2.5 V             :
+NET0_RX_DATA[2]             : D17     : input  : 2.5 V             :
+NET0_RX_DATA[3]             : C15     : input  : 2.5 V             :
+NET0_RX_DV                  : C17     : input  : 2.5 V             :
+NET0_RX_ER                  : D18     : input  : 2.5 V             :
+NET0_TX_CLK                 : B17     : input  : 2.5 V             :
+NET0_TX_DATA[0]             : C18     : output : 2.5 V             :
+NET0_TX_DATA[1]             : D19     : output : 2.5 V             :
+NET0_TX_DATA[2]             : A19     : output : 2.5 V             :
+NET0_TX_DATA[3]             : B19     : output : 2.5 V             :
+NET0_TX_EN                  : A18     : output : 2.5 V             :
+NET0_TX_ER                  : B18     : output : 2.5 V             :
+NET1_GTX_CLK                : C23     : output : 2.5 V             :
+NET1_INT_n                  : D24     : input  : 2.5 V             :
+NET1_LINK100                : D13     : input  : 3.3-V LVTTL       :
+NET1_MDC                    : D23     : output : 2.5 V             :
+NET1_MDIO                   : D25     : input  : 2.5 V             :
+NET1_RESET_n                : D22     : output : 2.5 V             :
+NET1_RX_CLK                 : B15     : input  : 2.5 V             :
+NET1_RX_COL                 : B22     : input  : 2.5 V             :
+NET1_RX_CRS                 : D20     : input  : 2.5 V             :
+NET1_RX_DATA[0]             : B23     : input  : 2.5 V             :
+NET1_RX_DATA[1]             : C21     : input  : 2.5 V             :
+NET1_RX_DATA[2]             : A23     : input  : 2.5 V             :
+NET1_RX_DATA[3]             : D21     : input  : 2.5 V             :
+NET1_RX_DV                  : A22     : input  : 2.5 V             :
+NET1_RX_ER                  : C24     : input  : 2.5 V             :
+NET1_TX_CLK                 : C22     : input  : 2.5 V             :
+NET1_TX_DATA[0]             : C25     : output : 2.5 V             :
+NET1_TX_DATA[1]             : A26     : output : 2.5 V             :
+NET1_TX_DATA[2]             : B26     : output : 2.5 V             :
+NET1_TX_DATA[3]             : C26     : output : 2.5 V             :
+NET1_TX_EN                  : B25     : output : 2.5 V             :
+NET1_TX_ER                  : A25     : output : 2.5 V             :
+NETCLK_25                   : A14     : input  : 3.3-V LVTTL       :
+
+ -- ===================== TV DECODER =====================
+
+TD_DATA[0]                  : E8      : input  : 3.3-V LVTTL       :
+TD_DATA[1]                  : A7      : input  : 3.3-V LVTTL       :
+TD_DATA[2]                  : D8      : input  : 3.3-V LVTTL       :
+TD_DATA[3]                  : C7      : input  : 3.3-V LVTTL       :
+TD_DATA[4]                  : D7      : input  : 3.3-V LVTTL       :
+TD_DATA[5]                  : D6      : input  : 3.3-V LVTTL       :
+TD_DATA[6]                  : E7      : input  : 3.3-V LVTTL       :
+TD_DATA[7]                  : F7      : input  : 3.3-V LVTTL       :
+TD_HS                       : E5      : input  : 3.3-V LVTTL       :
+TD_RESET_N                  : G7      : output : 3.3-V LVTTL       :
+TD_RESET_n                  : G7      : output : 3.3-V LVTTL       :
+TD_VS                       : E4      : input  : 3.3-V LVTTL       :
+
+ -- ===================== USB OTG =====================
+
+OTG_ADDR[0]                 : H7      : output : 3.3-V LVTTL       :
+OTG_ADDR[1]                 : C3      : output : 3.3-V LVTTL       :
+OTG_A[0]                    : H7      : output : 3.3-V LVTTL       :
+OTG_A[1]                    : C3      : output : 3.3-V LVTTL       :
+OTG_CS_N                    : A3      : output : 3.3-V LVTTL       :
+OTG_CS_n                    : A3      : output : 3.3-V LVTTL       :
+OTG_DACK_N[0]               : C4      : output : 3.3-V LVTTL       :
+OTG_DACK_N[1]               : D4      : output : 3.3-V LVTTL       :
+OTG_DACK_n[0]               : C4      : output : 3.3-V LVTTL       :
+OTG_DACK_n[1]               : D4      : output : 3.3-V LVTTL       :
+OTG_DATA[0]                 : J6      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[10]                : G1      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[11]                : G2      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[12]                : G3      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[13]                : F1      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[14]                : F3      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[15]                : G4      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[1]                 : K4      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[2]                 : J5      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[3]                 : K3      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[4]                 : J4      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[5]                 : J3      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[6]                 : J7      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[7]                 : H6      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[8]                 : H3      : bidir  : 3.3-V LVTTL       :
+OTG_DATA[9]                 : H4      : bidir  : 3.3-V LVTTL       :
+OTG_DREQ[0]                 : J1      : input  : 3.3-V LVTTL       :
+OTG_DREQ[1]                 : B4      : input  : 3.3-V LVTTL       :
+OTG_FSPEED                  : C6      : bidir  : 3.3-V LVTTL       :
+OTG_INT                     : D5      : input  : 3.3-V LVTTL       :
+OTG_INT[0]                  : A6      : input  : 3.3-V LVTTL       :
+OTG_INT[1]                  : D5      : input  : 3.3-V LVTTL       :
+OTG_LSPEED                  : B6      : bidir  : 3.3-V LVTTL       :
+OTG_OE_n                    : B3      : output : 3.3-V LVTTL       :
+OTG_RD_N                    : B3      : output : 3.3-V LVTTL       :
+OTG_RESET_n                 : C5      : output : 3.3-V LVTTL       :
+OTG_RST_N                   : C5      : output : 3.3-V LVTTL       :
+OTG_WE_N                    : A4      : output : 3.3-V LVTTL       :
+OTG_WE_n                    : A4      : output : 3.3-V LVTTL       :
+OTG_WR_N                    : A4      : output : 3.3-V LVTTL       :
+
+ -- ===================== IR =====================
+
+IRDA_RXD                    : Y15     : input  : 3.3-V LVTTL       :
+
+ -- ===================== SDRAM =====================
+
+DRAM_ADDR[0]                : R6      : output : 3.3-V LVTTL       :
+DRAM_ADDR[10]               : R5      : output : 3.3-V LVTTL       :
+DRAM_ADDR[11]               : AA5     : output : 3.3-V LVTTL       :
+DRAM_ADDR[12]               : Y7      : output : 3.3-V LVTTL       :
+DRAM_ADDR[1]                : V8      : output : 3.3-V LVTTL       :
+DRAM_ADDR[2]                : U8      : output : 3.3-V LVTTL       :
+DRAM_ADDR[3]                : P1      : output : 3.3-V LVTTL       :
+DRAM_ADDR[4]                : V5      : output : 3.3-V LVTTL       :
+DRAM_ADDR[5]                : W8      : output : 3.3-V LVTTL       :
+DRAM_ADDR[6]                : W7      : output : 3.3-V LVTTL       :
+DRAM_ADDR[7]                : AA7     : output : 3.3-V LVTTL       :
+DRAM_ADDR[8]                : Y5      : output : 3.3-V LVTTL       :
+DRAM_ADDR[9]                : Y6      : output : 3.3-V LVTTL       :
+DRAM_BA[0]                  : U7      : output : 3.3-V LVTTL       :
+DRAM_BA[1]                  : R4      : output : 3.3-V LVTTL       :
+DRAM_CAS_N                  : V7      : output : 3.3-V LVTTL       :
+DRAM_CAS_n                  : V7      : output : 3.3-V LVTTL       :
+DRAM_CKE                    : AA6     : output : 3.3-V LVTTL       :
+DRAM_CLK                    : AE5     : output : 3.3-V LVTTL       :
+DRAM_CS_N                   : T4      : output : 3.3-V LVTTL       :
+DRAM_CS_n                   : T4      : output : 3.3-V LVTTL       :
+DRAM_DQM[0]                 : U2      : output : 3.3-V LVTTL       :
+DRAM_DQM[1]                 : W4      : output : 3.3-V LVTTL       :
+DRAM_DQM[2]                 : K8      : output : 3.3-V LVTTL       :
+DRAM_DQM[3]                 : N8      : output : 3.3-V LVTTL       :
+DRAM_DQ[0]                  : W3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[10]                 : AB1     : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[11]                 : AA3     : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[12]                 : AB2     : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[13]                 : AC1     : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[14]                 : AB3     : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[15]                 : AC2     : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[16]                 : M8      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[17]                 : L8      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[18]                 : P2      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[19]                 : N3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[1]                  : W2      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[20]                 : N4      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[21]                 : M4      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[22]                 : M7      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[23]                 : L7      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[24]                 : U5      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[25]                 : R7      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[26]                 : R1      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[27]                 : R2      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[28]                 : R3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[29]                 : T3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[2]                  : V4      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[30]                 : U4      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[31]                 : U1      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[3]                  : W1      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[4]                  : V3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[5]                  : V2      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[6]                  : V1      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[7]                  : U3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[8]                  : Y3      : bidir  : 3.3-V LVTTL       :
+DRAM_DQ[9]                  : Y4      : bidir  : 3.3-V LVTTL       :
+DRAM_RAS_N                  : U6      : output : 3.3-V LVTTL       :
+DRAM_RAS_n                  : U6      : output : 3.3-V LVTTL       :
+DRAM_WE_N                   : V6      : output : 3.3-V LVTTL       :
+DRAM_WE_n                   : V6      : output : 3.3-V LVTTL       :
+
+ -- ===================== SRAM =====================
+
+SRAM_ADDR[0]                : AB7     : output : 3.3-V LVTTL       :
+SRAM_ADDR[10]               : AF2     : output : 3.3-V LVTTL       :
+SRAM_ADDR[11]               : AD3     : output : 3.3-V LVTTL       :
+SRAM_ADDR[12]               : AB4     : output : 3.3-V LVTTL       :
+SRAM_ADDR[13]               : AC3     : output : 3.3-V LVTTL       :
+SRAM_ADDR[14]               : AA4     : output : 3.3-V LVTTL       :
+SRAM_ADDR[15]               : AB11    : output : 3.3-V LVTTL       :
+SRAM_ADDR[16]               : AC11    : output : 3.3-V LVTTL       :
+SRAM_ADDR[17]               : AB9     : output : 3.3-V LVTTL       :
+SRAM_ADDR[18]               : AB8     : output : 3.3-V LVTTL       :
+SRAM_ADDR[19]               : T8      : output : 3.3-V LVTTL       :
+SRAM_ADDR[1]                : AD7     : output : 3.3-V LVTTL       :
+SRAM_ADDR[2]                : AE7     : output : 3.3-V LVTTL       :
+SRAM_ADDR[3]                : AC7     : output : 3.3-V LVTTL       :
+SRAM_ADDR[4]                : AB6     : output : 3.3-V LVTTL       :
+SRAM_ADDR[5]                : AE6     : output : 3.3-V LVTTL       :
+SRAM_ADDR[6]                : AB5     : output : 3.3-V LVTTL       :
+SRAM_ADDR[7]                : AC5     : output : 3.3-V LVTTL       :
+SRAM_ADDR[8]                : AF5     : output : 3.3-V LVTTL       :
+SRAM_ADDR[9]                : T7      : output : 3.3-V LVTTL       :
+SRAM_CE_N                   : AF8     : output : 3.3-V LVTTL       :
+SRAM_CE_n                   : AF8     : output : 3.3-V LVTTL       :
+SRAM_DQ[0]                  : AH3     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[10]                 : AE2     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[11]                 : AE1     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[12]                 : AE3     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[13]                 : AE4     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[14]                 : AF3     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[15]                 : AG3     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[1]                  : AF4     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[2]                  : AG4     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[3]                  : AH4     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[4]                  : AF6     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[5]                  : AG6     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[6]                  : AH6     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[7]                  : AF7     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[8]                  : AD1     : bidir  : 3.3-V LVTTL       :
+SRAM_DQ[9]                  : AD2     : bidir  : 3.3-V LVTTL       :
+SRAM_LB_N                   : AD4     : output : 3.3-V LVTTL       :
+SRAM_LB_n                   : AD4     : output : 3.3-V LVTTL       :
+SRAM_OE_N                   : AD5     : output : 3.3-V LVTTL       :
+SRAM_OE_n                   : AD5     : output : 3.3-V LVTTL       :
+SRAM_UB_N                   : AC4     : output : 3.3-V LVTTL       :
+SRAM_UB_n                   : AC4     : output : 3.3-V LVTTL       :
+SRAM_WE_N                   : AE8     : output : 3.3-V LVTTL       :
+SRAM_WE_n                   : AE8     : output : 3.3-V LVTTL       :
+
+ -- ===================== FLASH =====================
+
+FLASH_ADDR[0]               : AG12    : output : 3.3-V LVTTL       :
+FLASH_ADDR[10]              : AE9     : output : 3.3-V LVTTL       :
+FLASH_ADDR[11]              : AF9     : output : 3.3-V LVTTL       :
+FLASH_ADDR[12]              : AA10    : output : 3.3-V LVTTL       :
+FLASH_ADDR[13]              : AD8     : output : 3.3-V LVTTL       :
+FLASH_ADDR[14]              : AC8     : output : 3.3-V LVTTL       :
+FLASH_ADDR[15]              : Y10     : output : 3.3-V LVTTL       :
+FLASH_ADDR[16]              : AA8     : output : 3.3-V LVTTL       :
+FLASH_ADDR[17]              : AH12    : output : 3.3-V LVTTL       :
+FLASH_ADDR[18]              : AC12    : output : 3.3-V LVTTL       :
+FLASH_ADDR[19]              : AD12    : output : 3.3-V LVTTL       :
+FLASH_ADDR[1]               : AH7     : output : 3.3-V LVTTL       :
+FLASH_ADDR[20]              : AE10    : output : 3.3-V LVTTL       :
+FLASH_ADDR[21]              : AD10    : output : 3.3-V LVTTL       :
+FLASH_ADDR[22]              : AD11    : output : 3.3-V LVTTL       :
+FLASH_ADDR[2]               : Y13     : output : 3.3-V LVTTL       :
+FLASH_ADDR[3]               : Y14     : output : 3.3-V LVTTL       :
+FLASH_ADDR[4]               : Y12     : output : 3.3-V LVTTL       :
+FLASH_ADDR[5]               : AA13    : output : 3.3-V LVTTL       :
+FLASH_ADDR[6]               : AA12    : output : 3.3-V LVTTL       :
+FLASH_ADDR[7]               : AB13    : output : 3.3-V LVTTL       :
+FLASH_ADDR[8]               : AB12    : output : 3.3-V LVTTL       :
+FLASH_ADDR[9]               : AB10    : output : 3.3-V LVTTL       :
+FLASH_CE_n                  : AG7     : output : 3.3-V LVTTL       :
+FLASH_DQ[0]                 : AH8     : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[1]                 : AF10    : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[2]                 : AG10    : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[3]                 : AH10    : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[4]                 : AF11    : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[5]                 : AG11    : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[6]                 : AH11    : bidir  : 3.3-V LVTTL       :
+FLASH_DQ[7]                 : AF12    : bidir  : 3.3-V LVTTL       :
+FLASH_OE_n                  : AG8     : output : 3.3-V LVTTL       :
+FLASH_RESET_n               : AE11    : output : 3.3-V LVTTL       :
+FLASH_RY                    : Y1      : input  : 3.3-V LVTTL       :
+FLASH_WE_n                  : AC10    : output : 3.3-V LVTTL       :
+FLASH_WP_n                  : AE12    : output : 3.3-V LVTTL       :
+FL_ADDR[0]                  : AG12    : output : 3.3-V LVTTL       :
+FL_ADDR[10]                 : AE9     : output : 3.3-V LVTTL       :
+FL_ADDR[11]                 : AF9     : output : 3.3-V LVTTL       :
+FL_ADDR[12]                 : AA10    : output : 3.3-V LVTTL       :
+FL_ADDR[13]                 : AD8     : output : 3.3-V LVTTL       :
+FL_ADDR[14]                 : AC8     : output : 3.3-V LVTTL       :
+FL_ADDR[15]                 : Y10     : output : 3.3-V LVTTL       :
+FL_ADDR[16]                 : AA8     : output : 3.3-V LVTTL       :
+FL_ADDR[17]                 : AH12    : output : 3.3-V LVTTL       :
+FL_ADDR[18]                 : AC12    : output : 3.3-V LVTTL       :
+FL_ADDR[19]                 : AD12    : output : 3.3-V LVTTL       :
+FL_ADDR[1]                  : AH7     : output : 3.3-V LVTTL       :
+FL_ADDR[20]                 : AE10    : output : 3.3-V LVTTL       :
+FL_ADDR[21]                 : AD10    : output : 3.3-V LVTTL       :
+FL_ADDR[22]                 : AD11    : output : 3.3-V LVTTL       :
+FL_ADDR[2]                  : Y13     : output : 3.3-V LVTTL       :
+FL_ADDR[3]                  : Y14     : output : 3.3-V LVTTL       :
+FL_ADDR[4]                  : Y12     : output : 3.3-V LVTTL       :
+FL_ADDR[5]                  : AA13    : output : 3.3-V LVTTL       :
+FL_ADDR[6]                  : AA12    : output : 3.3-V LVTTL       :
+FL_ADDR[7]                  : AB13    : output : 3.3-V LVTTL       :
+FL_ADDR[8]                  : AB12    : output : 3.3-V LVTTL       :
+FL_ADDR[9]                  : AB10    : output : 3.3-V LVTTL       :
+FL_CE_N                     : AG7     : output : 3.3-V LVTTL       :
+FL_DQ[0]                    : AH8     : bidir  : 3.3-V LVTTL       :
+FL_DQ[1]                    : AF10    : bidir  : 3.3-V LVTTL       :
+FL_DQ[2]                    : AG10    : bidir  : 3.3-V LVTTL       :
+FL_DQ[3]                    : AH10    : bidir  : 3.3-V LVTTL       :
+FL_DQ[4]                    : AF11    : bidir  : 3.3-V LVTTL       :
+FL_DQ[5]                    : AG11    : bidir  : 3.3-V LVTTL       :
+FL_DQ[6]                    : AH11    : bidir  : 3.3-V LVTTL       :
+FL_DQ[7]                    : AF12    : bidir  : 3.3-V LVTTL       :
+FL_OE_N                     : AG8     : output : 3.3-V LVTTL       :
+FL_RST_N                    : AE11    : output : 3.3-V LVTTL       :
+FL_RY                       : Y1      : input  : 3.3-V LVTTL       :
+FL_WE_N                     : AC10    : output : 3.3-V LVTTL       :
+FL_WP_N                     : AE12    : output : 3.3-V LVTTL       :
+
+ -- ===================== CAMERA D5M =====================
+
+D5M_D[0]                    : AF15    : input  : 3.3-V LVTTL       :
+D5M_D[10]                   : Y17     : input  : 3.3-V LVTTL       :
+D5M_D[11]                   : AC15    : input  : 3.3-V LVTTL       :
+D5M_D[1]                    : AD19    : input  : 3.3-V LVTTL       :
+D5M_D[2]                    : AF16    : input  : 3.3-V LVTTL       :
+D5M_D[3]                    : AC19    : input  : 3.3-V LVTTL       :
+D5M_D[4]                    : AE15    : input  : 3.3-V LVTTL       :
+D5M_D[5]                    : AD15    : input  : 3.3-V LVTTL       :
+D5M_D[6]                    : AE16    : input  : 3.3-V LVTTL       :
+D5M_D[7]                    : AD21    : input  : 3.3-V LVTTL       :
+D5M_D[8]                    : Y16     : input  : 3.3-V LVTTL       :
+D5M_D[9]                    : AC21    : input  : 3.3-V LVTTL       :
+D5M_FVAL                    : AG25    : input  : 3.3-V LVTTL       :
+D5M_LVAL                    : AD22    : input  : 3.3-V LVTTL       :
+D5M_PIXLCLK                 : AB22    : input  : 3.3-V LVTTL       :
+D5M_RESET_N                 : AC22    : output : 3.3-V LVTTL       :
+D5M_SCLK                    : AH25    : output : 3.3-V LVTTL       :
+D5M_SDATA                   : AD25    : bidir  : 3.3-V LVTTL       :
+D5M_STROBE                  : AF22    : input  : 3.3-V LVTTL       :
+D5M_TRIGGER                 : AF21    : output : 3.3-V LVTTL       :
+D5M_XCLKIN                  : AF25    : output : 3.3-V LVTTL       :
+
+ -- ===================== GPIO =====================
+
+GPIO[0]                     : AB22    : bidir  : 3.3-V LVTTL       :
+GPIO[10]                    : AC19    : bidir  : 3.3-V LVTTL       :
+GPIO[11]                    : AF16    : bidir  : 3.3-V LVTTL       :
+GPIO[12]                    : AD19    : bidir  : 3.3-V LVTTL       :
+GPIO[13]                    : AF15    : bidir  : 3.3-V LVTTL       :
+GPIO[14]                    : AF24    : bidir  : 3.3-V LVTTL       :
+GPIO[15]                    : AE21    : bidir  : 3.3-V LVTTL       :
+GPIO[16]                    : AF25    : bidir  : 3.3-V LVTTL       :
+GPIO[17]                    : AC22    : bidir  : 3.3-V LVTTL       :
+GPIO[18]                    : AE22    : bidir  : 3.3-V LVTTL       :
+GPIO[19]                    : AF21    : bidir  : 3.3-V LVTTL       :
+GPIO[1]                     : AC15    : bidir  : 3.3-V LVTTL       :
+GPIO[20]                    : AF22    : bidir  : 3.3-V LVTTL       :
+GPIO[21]                    : AD22    : bidir  : 3.3-V LVTTL       :
+GPIO[22]                    : AG25    : bidir  : 3.3-V LVTTL       :
+GPIO[23]                    : AD25    : bidir  : 3.3-V LVTTL       :
+GPIO[24]                    : AH25    : bidir  : 3.3-V LVTTL       :
+GPIO[25]                    : AE25    : bidir  : 3.3-V LVTTL       :
+GPIO[26]                    : AG22    : bidir  : 3.3-V LVTTL       :
+GPIO[27]                    : AE24    : bidir  : 3.3-V LVTTL       :
+GPIO[28]                    : AH22    : bidir  : 3.3-V LVTTL       :
+GPIO[29]                    : AF26    : bidir  : 3.3-V LVTTL       :
+GPIO[2]                     : AB21    : bidir  : 3.3-V LVTTL       :
+GPIO[30]                    : AE20    : bidir  : 3.3-V LVTTL       :
+GPIO[31]                    : AG23    : bidir  : 3.3-V LVTTL       :
+GPIO[32]                    : AF20    : bidir  : 3.3-V LVTTL       :
+GPIO[33]                    : AH26    : bidir  : 3.3-V LVTTL       :
+GPIO[34]                    : AH23    : bidir  : 3.3-V LVTTL       :
+GPIO[35]                    : AG26    : bidir  : 3.3-V LVTTL       :
+GPIO[3]                     : Y17     : bidir  : 3.3-V LVTTL       :
+GPIO[4]                     : AC21    : bidir  : 3.3-V LVTTL       :
+GPIO[5]                     : Y16     : bidir  : 3.3-V LVTTL       :
+GPIO[6]                     : AD21    : bidir  : 3.3-V LVTTL       :
+GPIO[7]                     : AE16    : bidir  : 3.3-V LVTTL       :
+GPIO[8]                     : AD15    : bidir  : 3.3-V LVTTL       :
+GPIO[9]                     : AE15    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[0]                : AB22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[10]               : AC19    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[11]               : AF16    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[12]               : AD19    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[13]               : AF15    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[14]               : AF24    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[15]               : AE21    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[16]               : AF25    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[17]               : AC22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[18]               : AE22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[19]               : AF21    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[1]                : AC15    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[20]               : AF22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[21]               : AD22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[22]               : AG25    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[23]               : AD25    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[24]               : AH25    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[25]               : AE25    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[26]               : AG22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[27]               : AE24    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[28]               : AH22    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[29]               : AF26    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[2]                : AB21    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[30]               : AE20    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[31]               : AG23    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[32]               : AF20    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[33]               : AH26    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[34]               : AH23    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[35]               : AG26    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[3]                : Y17     : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[4]                : AC21    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[5]                : Y16     : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[6]                : AD21    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[7]                : AE16    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[8]                : AD15    : bidir  : 3.3-V LVTTL       :
+GPIO_DATA[9]                : AE15    : bidir  : 3.3-V LVTTL       :
+
+ -- ===================== HSMC =====================
+
+HSMC_CLKIN0                 : AH15    : input  : 3.0-V LVTTL       :
+HSMC_CLKIN_P1               : J27     : input  : LVDS              :
+HSMC_CLKIN_P2               : Y27     : input  : LVDS              :
+HSMC_CLKIN_p1               : J27     : input  : LVDS              :
+HSMC_CLKIN_p2               : Y27     : input  : LVDS              :
+HSMC_CLKOUT0                : AD28    : output : 2.5 V             :
+HSMC_CLKOUT_P1              : G23     : output : LVDS              :
+HSMC_CLKOUT_P2              : V23     : output : LVDS              :
+HSMC_CLKOUT_p1              : G23     : output : LVDS              :
+HSMC_CLKOUT_p2              : V23     : output : LVDS              :
+HSMC_D[0]                   : AE26    : bidir  : 2.5 V             :
+HSMC_D[1]                   : AE28    : bidir  : 2.5 V             :
+HSMC_D[2]                   : AE27    : bidir  : 2.5 V             :
+HSMC_D[3]                   : AF27    : bidir  : 2.5 V             :
+HSMC_RX_D_P[0]              : F24     : input  : LVDS              :
+HSMC_RX_D_P[10]             : U25     : input  : LVDS              :
+HSMC_RX_D_P[11]             : L21     : input  : LVDS              :
+HSMC_RX_D_P[12]             : N25     : input  : LVDS              :
+HSMC_RX_D_P[13]             : P25     : input  : LVDS              :
+HSMC_RX_D_P[14]             : P21     : input  : LVDS              :
+HSMC_RX_D_P[15]             : R22     : input  : LVDS              :
+HSMC_RX_D_P[16]             : T21     : input  : LVDS              :
+HSMC_RX_D_P[1]              : D26     : input  : LVDS              :
+HSMC_RX_D_P[2]              : F26     : input  : LVDS              :
+HSMC_RX_D_P[3]              : G25     : input  : LVDS              :
+HSMC_RX_D_P[4]              : H25     : input  : LVDS              :
+HSMC_RX_D_P[5]              : K25     : input  : LVDS              :
+HSMC_RX_D_P[6]              : L23     : input  : LVDS              :
+HSMC_RX_D_P[7]              : M25     : input  : LVDS              :
+HSMC_RX_D_P[8]              : R25     : input  : LVDS              :
+HSMC_RX_D_P[9]              : T25     : input  : LVDS              :
+HSMC_RX_D_p[0]              : F24     : input  : LVDS              :
+HSMC_RX_D_p[10]             : U25     : input  : LVDS              :
+HSMC_RX_D_p[11]             : L21     : input  : LVDS              :
+HSMC_RX_D_p[12]             : N25     : input  : LVDS              :
+HSMC_RX_D_p[13]             : P25     : input  : LVDS              :
+HSMC_RX_D_p[14]             : P21     : input  : LVDS              :
+HSMC_RX_D_p[15]             : R22     : input  : LVDS              :
+HSMC_RX_D_p[16]             : T21     : input  : LVDS              :
+HSMC_RX_D_p[1]              : D26     : input  : LVDS              :
+HSMC_RX_D_p[2]              : F26     : input  : LVDS              :
+HSMC_RX_D_p[3]              : G25     : input  : LVDS              :
+HSMC_RX_D_p[4]              : H25     : input  : LVDS              :
+HSMC_RX_D_p[5]              : K25     : input  : LVDS              :
+HSMC_RX_D_p[6]              : L23     : input  : LVDS              :
+HSMC_RX_D_p[7]              : M25     : input  : LVDS              :
+HSMC_RX_D_p[8]              : R25     : input  : LVDS              :
+HSMC_RX_D_p[9]              : T25     : input  : LVDS              :
+HSMC_TX_D_P[0]              : D27     : output : LVDS              :
+HSMC_TX_D_P[10]             : J25     : output : LVDS              :
+HSMC_TX_D_P[11]             : L27     : output : LVDS              :
+HSMC_TX_D_P[12]             : V25     : output : LVDS              :
+HSMC_TX_D_P[13]             : R27     : output : LVDS              :
+HSMC_TX_D_P[14]             : U27     : output : LVDS              :
+HSMC_TX_D_P[15]             : V27     : output : LVDS              :
+HSMC_TX_D_P[16]             : U22     : output : LVDS              :
+HSMC_TX_D_P[1]              : E27     : output : LVDS              :
+HSMC_TX_D_P[2]              : F27     : output : LVDS              :
+HSMC_TX_D_P[3]              : G27     : output : LVDS              :
+HSMC_TX_D_P[4]              : K27     : output : LVDS              :
+HSMC_TX_D_P[5]              : M27     : output : LVDS              :
+HSMC_TX_D_P[6]              : K21     : output : LVDS              :
+HSMC_TX_D_P[7]              : H23     : output : LVDS              :
+HSMC_TX_D_P[8]              : J23     : output : LVDS              :
+HSMC_TX_D_P[9]              : P27     : output : LVDS              :
+HSMC_TX_D_p[0]              : D27     : output : LVDS              :
+HSMC_TX_D_p[10]             : J25     : output : LVDS              :
+HSMC_TX_D_p[11]             : L27     : output : LVDS              :
+HSMC_TX_D_p[12]             : V25     : output : LVDS              :
+HSMC_TX_D_p[13]             : R27     : output : LVDS              :
+HSMC_TX_D_p[14]             : U27     : output : LVDS              :
+HSMC_TX_D_p[15]             : V27     : output : LVDS              :
+HSMC_TX_D_p[16]             : U22     : output : LVDS              :
+HSMC_TX_D_p[1]              : E27     : output : LVDS              :
+HSMC_TX_D_p[2]              : F27     : output : LVDS              :
+HSMC_TX_D_p[3]              : G27     : output : LVDS              :
+HSMC_TX_D_p[4]              : K27     : output : LVDS              :
+HSMC_TX_D_p[5]              : M27     : output : LVDS              :
+HSMC_TX_D_p[6]              : K21     : output : LVDS              :
+HSMC_TX_D_p[7]              : H23     : output : LVDS              :
+HSMC_TX_D_p[8]              : J23     : output : LVDS              :
+HSMC_TX_D_p[9]              : P27     : output : LVDS              :
+
+ -- ===================== EX_IO/EJTAG =====================
+
+EX_IO[0]                    : J10     : bidir  : 3.3-V LVTTL       :
+EX_IO[1]                    : J14     : bidir  : 3.3-V LVTTL       :
+EX_IO[2]                    : H13     : bidir  : 3.3-V LVTTL       :
+EX_IO[3]                    : H14     : bidir  : 3.3-V LVTTL       :
+EX_IO[4]                    : F14     : bidir  : 3.3-V LVTTL       :
+EX_IO[5]                    : E10     : bidir  : 3.3-V LVTTL       :
+EX_IO[6]                    : D9      : bidir  : 3.3-V LVTTL       :
+
+ -- ===================== MISC =====================
+
+CONF_DONE                   : P24     : :      :                   :
+
+ -- ===================== OTHER =====================
+
+EXT_IO[0]                   : J10     : bidir  : 3.3-V LVTTL       :
+EXT_IO[1]                   : J14     : bidir  : 3.3-V LVTTL       :
+EXT_IO[2]                   : H13     : bidir  : 3.3-V LVTTL       :
+EXT_IO[3]                   : H14     : bidir  : 3.3-V LVTTL       :
+EXT_IO[4]                   : F14     : bidir  : 3.3-V LVTTL       :
+EXT_IO[5]                   : E10     : bidir  : 3.3-V LVTTL       :
+EXT_IO[6]                   : D9      : bidir  : 3.3-V LVTTL       :
+MSEL0                       : N22     : :      :                   :
+MSEL1                       : P23     : :      :                   :
+MSEL2                       : M22     : :      :                   :
+MSEL3                       : P22     : :      :                   :
+OSC_50[0]                   : Y2      : input  : 3.3-V LVTTL       :
+OSC_50[1]                   : AG14    : input  : 3.3-V LVTTL       :
+OSC_50[2]                   : AG15    : input  : 3.3-V LVTTL       :
+TCK                         : P5      : input  :                   :
+TDI                         : P7      : input  :                   :
+TDO                         : P6      : output :                   :
+TMS                         : P8      : input  :                   :
+altera_reserved_tck         : P5      : input  : 3.3-V LVTTL       :
+altera_reserved_tdi         : P7      : input  : 3.3-V LVTTL       :
+altera_reserved_tdo         : P6      : output : 3.3-V LVTTL       :
+altera_reserved_tms         : P8      : input  : 3.3-V LVTTL       :
+nCE                         : R8      : :      :                   :
+nCONFIG                     : P4      : :      :                   :
+nSTATUS                     : M6      : :      :                   :

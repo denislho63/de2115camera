@@ -25,3 +25,7 @@ desktop.ini
 # PicoRV32 (cloned separately)
 hw/ip/picorv32/*
 !hw/ip/picorv32/.gitkeep
+
+# Pinout exhaustif (à versionner)
+!DE2_115_ALL_PINS.pin
+!DE2_115_ALL_PINS.qsf
