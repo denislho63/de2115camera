@@ -38,6 +38,9 @@
 # ---- GPIO pour reset (KEY[0] est le reset hardware, on simule un reset logiciel) ----
 .equ GPIO_OUT,        0x20000000
 
+# ---- HMI 7-segments @ 0x2000_0000 (REG_HEX, 32 bits : HEX0=bits[7:0] .. HEX7=bits[31:24]) ----
+.equ HEX_BASE,        0x20000000
+
 # ---- Marqueur ----
 .section .rodata
 .align 2
@@ -67,6 +70,8 @@ _start:
     .option pop
 
     # ---- "RiscV" : CPU démarre en ROM ----
+    li   a0, 1                  # Étape 1 : RiscV démarré
+    call hex_show
     la   a0, str_riscv
     call uart_puts
 
@@ -76,6 +81,8 @@ _start:
     beqz a0, boot_no_sd        # pas de SD → fallback UART
 
     # ---- SD OK ----
+    li   a0, 2                  # Étape 2 : Chargement SDCard
+    call hex_show
     la   a0, str_sdcard
     call uart_puts
 
@@ -94,6 +101,8 @@ _start:
 #  Pas de SD card → fallback UART "PROG?"
 # ============================================================================
 boot_no_sd:
+    li   a0, 3                  # Étape 3 : Chargement par UART
+    call hex_show
     la   a0, str_prog           # "PROG?\n"
     call uart_puts
 
@@ -174,6 +183,9 @@ find_and_jump:
 
     la   a0, str_jump           # "Jump\n"
     call uart_puts
+
+    li   a0, 5                  # Étape 5 : Jump to application
+    call hex_show
 
     li   a0, SDRAM_BASE
     jr   a0                     # SAUT !
@@ -308,4 +320,12 @@ mm_loop:
     addi t0, t0, 4
     j    mm_loop
 mm_done:
+    ret
+
+# ============================================================================
+#  hex_show(a0 = valeur 0-15) — affiche sur HEX0 (bits [7:0] de REG_HEX)
+# ============================================================================
+hex_show:
+    li   t0, HEX_BASE
+    sw   a0, 0(t0)          # écrit la valeur sur le registre HEX (HEX0)
     ret
