@@ -15,7 +15,7 @@ module bus_arbiter #(
     input  wire [31:0] cpu_wdata,
     input  wire [3:0]  cpu_wstrb,
     output reg         cpu_gnt,
-    output reg         cpu_ready,
+    output wire        cpu_ready,
     output reg  [31:0] cpu_rdata,
 
     // Port DMA
