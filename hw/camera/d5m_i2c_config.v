@@ -51,37 +51,67 @@ module d5m_i2c_config (
     assign busy      = state != S_IDLE;
     assign init_done = done_flag;
 
-    // ---- Table de configuration OV5640 pour 640x480 RAW ----
-    // (sous-ensemble des registres essentiels — à compléter selon datasheet)
+    // ---- Table de configuration OV5640 pour 640x480 RAW (ROM combinatoire) ----
     localparam N_CONFIG = 20;
-    reg [15:0] cfg_addr [0:N_CONFIG-1];
-    reg [7:0]  cfg_data [0:N_CONFIG-1];
-    reg [7:0]  cfg_idx;
+    reg [7:0] cfg_idx;
 
-    initial begin
-        // Config de base OV5640 : 640x480, 30fps, RAW10, PLL bypass
-        cfg_addr[0]  = 16'h3103; cfg_data[0]  = 8'h11; // PLL bypass, clock enable
-        cfg_addr[1]  = 16'h3008; cfg_data[1]  = 8'h82; // software reset
-        cfg_addr[2]  = 16'h3008; cfg_data[2]  = 8'h02; // wake up
-        cfg_addr[3]  = 16'h3103; cfg_data[3]  = 8'h03; // PLL: 0x03 = 10MHz→48MHz
-        cfg_addr[4]  = 16'h3017; cfg_data[4]  = 8'hFF; // PAD output enable
-        cfg_addr[5]  = 16'h3018; cfg_data[5]  = 8'hFF;
-        cfg_addr[6]  = 16'h3630; cfg_data[6]  = 8'h00;
-        cfg_addr[7]  = 16'h3631; cfg_data[7]  = 8'h00;
-        cfg_addr[8]  = 16'h3702; cfg_data[8]  = 8'hE0;
-        cfg_addr[9]  = 16'h3703; cfg_data[9]  = 8'hE0;
-        cfg_addr[10] = 16'h3704; cfg_data[10] = 8'hC0;
-        cfg_addr[11] = 16'h3705; cfg_data[11] = 8'hC0; //ISP
-        cfg_addr[12] = 16'h3800; cfg_data[12] = 8'h00; // TIMING X start H
-        cfg_addr[13] = 16'h3801; cfg_data[13] = 8'h00;
-        cfg_addr[14] = 16'h3802; cfg_data[14] = 8'h00; // Y start H
-        cfg_addr[15] = 16'h3804; cfg_data[15] = 16'h05; // X end = 1296 → 640x480
-        cfg_addr[16] = 16'h3806; cfg_data[16] = 16'h03; // Y end
-        cfg_addr[17] = 16'h3808; cfg_data[17] = 8'h02; // width = 640
-        cfg_addr[18] = 16'h380A; cfg_data[18] = 8'h01; // height = 480
-        cfg_addr[19] = 16'h3034; cfg_data[19] = 8'h1A; // PLL ctrl
-        cfg_idx = 0;
-    end
+    // ROM : adresse registre selon l'index
+    function [15:0] cfg_rom_addr(input [7:0] idx);
+        case (idx)
+            8'd0:  cfg_rom_addr = 16'h3103;
+            8'd1:  cfg_rom_addr = 16'h3008;
+            8'd2:  cfg_rom_addr = 16'h3008;
+            8'd3:  cfg_rom_addr = 16'h3103;
+            8'd4:  cfg_rom_addr = 16'h3017;
+            8'd5:  cfg_rom_addr = 16'h3018;
+            8'd6:  cfg_rom_addr = 16'h3630;
+            8'd7:  cfg_rom_addr = 16'h3631;
+            8'd8:  cfg_rom_addr = 16'h3702;
+            8'd9:  cfg_rom_addr = 16'h3703;
+            8'd10: cfg_rom_addr = 16'h3704;
+            8'd11: cfg_rom_addr = 16'h3705;
+            8'd12: cfg_rom_addr = 16'h3800;
+            8'd13: cfg_rom_addr = 16'h3801;
+            8'd14: cfg_rom_addr = 16'h3802;
+            8'd15: cfg_rom_addr = 16'h3804;
+            8'd16: cfg_rom_addr = 16'h3806;
+            8'd17: cfg_rom_addr = 16'h3808;
+            8'd18: cfg_rom_addr = 16'h380A;
+            8'd19: cfg_rom_addr = 16'h3034;
+            default: cfg_rom_addr = 16'h0000;
+        endcase
+    endfunction
+
+    // ROM : donnée registre selon l'index
+    function [7:0] cfg_rom_data(input [7:0] idx);
+        case (idx)
+            8'd0:  cfg_rom_data = 8'h11;  // PLL bypass
+            8'd1:  cfg_rom_data = 8'h82;  // software reset
+            8'd2:  cfg_rom_data = 8'h02;  // wake up
+            8'd3:  cfg_rom_data = 8'h03;  // PLL 10MHz→48MHz
+            8'd4:  cfg_rom_data = 8'hFF;
+            8'd5:  cfg_rom_data = 8'hFF;
+            8'd6:  cfg_rom_data = 8'h00;
+            8'd7:  cfg_rom_data = 8'h00;
+            8'd8:  cfg_rom_data = 8'hE0;
+            8'd9:  cfg_rom_data = 8'hE0;
+            8'd10: cfg_rom_data = 8'hC0;
+            8'd11: cfg_rom_data = 8'hC0;
+            8'd12: cfg_rom_data = 8'h00;
+            8'd13: cfg_rom_data = 8'h00;
+            8'd14: cfg_rom_data = 8'h00;
+            8'd15: cfg_rom_data = 8'h05;
+            8'd16: cfg_rom_data = 8'h03;
+            8'd17: cfg_rom_data = 8'h02;  // width 640
+            8'd18: cfg_rom_data = 8'h01;  // height 480 (LSB)
+            8'd19: cfg_rom_data = 8'h1A;  // PLL ctrl
+            default: cfg_rom_data = 8'h00;
+        endcase
+    endfunction
+
+    // Fils pour les ROM (part-select sur fonction non autorisé en Verilog-2001)
+    wire [15:0] cfg_addr_now = cfg_rom_addr(cfg_idx);
+    wire [7:0]  cfg_data_now = cfg_rom_data(cfg_idx);
 
     // ---- FSM I2C/SCCB ----
     localparam S_IDLE       = 3'd0;
@@ -193,15 +223,15 @@ module d5m_i2c_config (
                                 if (state == S_SEND_ADDR) begin
                                     state <= S_ACK;
                                     sdata_oe <= 0; // libère SDA pour ACK
-                                    shift_reg <= {cfg_addr[cfg_idx][15:8]};
+                                    shift_reg <= cfg_addr_now[15:8];
                                 end else if (state == S_SEND_REG_H) begin
                                     state <= S_ACK;
                                     sdata_oe <= 0;
-                                    shift_reg <= {cfg_addr[cfg_idx][7:0]};
+                                    shift_reg <= cfg_addr_now[7:0];
                                 end else if (state == S_SEND_REG_L) begin
                                     state <= S_ACK;
                                     sdata_oe <= 0;
-                                    shift_reg <= cfg_data[cfg_idx];
+                                    shift_reg <= cfg_data_now;
                                 end else begin // S_SEND_DATA
                                     state <= S_ACK;
                                     sdata_oe <= 0;
