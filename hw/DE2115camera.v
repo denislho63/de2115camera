@@ -409,7 +409,7 @@ module DE2115camera(
     // ---- LCD ----
     lcd_hd44780 u_lcd (.clk(clk_cpu), .rstn(resetn),
         .reg_sel(sel_lcd), .reg_off(bus_addr[3:0]), .reg_wdata(bus_wdata),
-        .wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
         .reg_rdata(lcd_rdata), .reg_ready(lcd_ready),
         .LCD_DATA(LCD_DATA), .LCD_EN(LCD_EN), .LCD_RS(LCD_RS),
         .LCD_RW(LCD_RW), .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON));
