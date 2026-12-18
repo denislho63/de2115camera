@@ -271,10 +271,21 @@ module DE2115camera(
     // Periph rdata
     wire [31:0] hmi_rdata, lcd_rdata, uart_sys_rdata, uart_app_rdata;
     wire [31:0] i2c_m_rdata, i2c_s_rdata, spi_m_rdata, spi_s_rdata;
-    wire [31:0] dma_reg_rdata, vga_dma_rdata, sd_rdata, usb_rdata;
+    wire [31:0] dma_reg_rdata, vga_dma_rdata, sd_rdata, usb_rdata, cam_rdata;
     wire        hmi_ready, lcd_ready, uart_sys_ready, uart_app_ready;
     wire        i2c_m_ready, i2c_s_ready, spi_m_ready, spi_s_ready;
-    wire        dma_reg_ready, sd_ready, usb_ready;
+    wire        dma_reg_ready, sd_ready, usb_ready, cam_ready;
+
+    // SDRAM 100 MHz retour
+    wire        sdram_ready_100;
+    wire [31:0] sdram_rdata_100;
+
+    // Caméra D5M
+    wire        cam_frame_irq;
+    wire [15:0] cam_fb_data;
+    wire        cam_fb_valid;
+    wire [31:0] cam_fb_addr;
+    wire        sel_cam;
 
 //=======================================================
 //  Structural coding — SoC RISC-V complet
@@ -339,10 +350,31 @@ module DE2115camera(
         .dma_wdata(dma_bram_wdata), .dma_we(dma_bram_we),
         .dma_ready(dma_bram_ready), .dma_rdata(dma_bram_rdata));
 
-    // ---- SDRAM stub ----
-    wire [31:0] sdram_rdata = 32'h0;
-    assign DRAM_ADDR=0; assign DRAM_BA=0; assign DRAM_CS_N=1; assign DRAM_CKE=0;
-    assign DRAM_RAS_N=1; assign DRAM_CAS_N=1; assign DRAM_WE_N=1; assign DRAM_DQM=4'hF;
+    // ---- SDRAM controller (100 MHz) ----
+    wire        sdram_req, sdram_ready;
+    wire [31:0] sdram_addr, sdram_wdata, sdram_rdata;
+    wire [3:0]  sdram_wstrb;
+
+    sdram_bus_if u_sdram_if (
+        .clk_sys(clk_cpu), .rstn(resetn),
+        .req(bus_req && sel_sdram), .addr(bus_addr), .wdata(bus_wdata),
+        .wstrb(bus_wstrb), .ready(sdram_ready), .rdata(sdram_rdata),
+        .sdram_clk(sdram_clk),
+        .sdram_req(sdram_req), .sdram_addr(sdram_addr),
+        .sdram_wdata(sdram_wdata), .sdram_wstrb(sdram_wstrb),
+        .sdram_ready(sdram_ready_100), .sdram_rdata(sdram_rdata_100)
+    );
+
+    sdram_controller #(.CLK_FREQ_HZ(100_000_000)) u_sdram_ctrl (
+        .clk(sdram_clk), .rstn(resetn),
+        .req(sdram_req), .addr(sdram_addr), .wdata(sdram_wdata),
+        .wstrb(sdram_wstrb), .ready(sdram_ready_100), .rdata(sdram_rdata_100),
+        .DRAM_ADDR(DRAM_ADDR), .DRAM_BA(DRAM_BA),
+        .DRAM_CAS_N(DRAM_CAS_N), .DRAM_RAS_N(DRAM_RAS_N),
+        .DRAM_WE_N(DRAM_WE_N), .DRAM_CS_N(DRAM_CS_N),
+        .DRAM_CKE(DRAM_CKE), .DRAM_DQM(DRAM_DQM),
+        .DRAM_DQ(DRAM_DQ)
+    );
 
     // ---- VGA + SRAM frame buffer ----
     vga_controller u_vga (.clk(vga_clk), .rstn(resetn),
@@ -456,11 +488,24 @@ module DE2115camera(
         .OTG_DATA(OTG_DATA), .OTG_ADDR(OTG_ADDR), .OTG_CS_N(OTG_CS_N),
         .OTG_RD_N(OTG_RD_N), .OTG_WR_N(OTG_WE_N), .OTG_INT(OTG_INT), .OTG_RST_N(OTG_RST_N));
 
-    // ---- Caméra D5M stubs ----
-    assign D5M_TRIGGER = 1'b1;
-    assign D5M_RESET_N = resetn;
-    assign D5M_SCLK = 1'b0;
-    assign D5M_SDATA = 1'bz;
+    // ---- Caméra D5M (OV5640) — driver complet ----
+    assign sel_cam = (bus_addr >= 32'h2000_0700 && bus_addr < 32'h2000_0800);
+    d5m_controller u_d5m (
+        .clk_sys(clk_cpu), .rstn(resetn),
+        .reg_sel(sel_cam), .reg_off(bus_addr[7:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb),
+        .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(cam_rdata), .reg_ready(cam_ready),
+        .frame_done_irq(cam_frame_irq),
+        .D5M_D(D5M_D), .D5M_FVAL(D5M_FVAL), .D5M_LVAL(D5M_LVAL),
+        .D5M_PIXLCLK(D5M_PIXLCLK), .D5M_STROBE(D5M_STROBE),
+        .D5M_RESET_N(D5M_RESET_N), .D5M_SCLK(D5M_SCLK),
+        .D5M_SDATA(D5M_SDATA), .D5M_TRIGGER(D5M_TRIGGER),
+        .D5M_XCLKIN(D5M_XCLKIN),
+        .d5m_xclk(d5m_xclk),
+        .fb_data(cam_fb_data), .fb_valid(cam_fb_valid),
+        .fb_addr(cam_fb_addr), .fb_ready(1'b1)
+    );
 
     // ---- Pass-through stubs ----
     assign ENET0_GTX_CLK = ENET0_INT_N; assign ENET1_GTX_CLK = ENET1_INT_N;
@@ -499,6 +544,7 @@ module DE2115camera(
             sel_vga_dma:   bus_rdata_mux = vga_dma_rdata;
             sel_sd:        bus_rdata_mux = sd_rdata;
             sel_usb:       bus_rdata_mux = usb_rdata;
+            sel_cam:       bus_rdata_mux = cam_rdata;
             sel_irq:       bus_rdata_mux = irq_rdata;
             default:       bus_rdata_mux = 32'h0;
         endcase

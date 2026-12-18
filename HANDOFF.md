@@ -44,9 +44,11 @@ DE2_115_RISCV_PROJECT/
 │   ├── lcd/            ← lcd_hd44780.v (LCD 16×2)
 │   ├── periph/         ← uart_sys.v, uart_periph.v, i2c_*, spi_*, gpio.v
 │   ├── sdcard/         ← sd_boot_reader.v, sdcard_spi.v
+│   ├── sdram/          ← sdram_controller.v (IS42S16160 32Mo @100MHz), sdram_bus_if.v (CDC 50↔100MHz)
 │   ├── sram/           ← sram_interface.v (frame buffer VGA)
 │   ├── usb/            ← usb_device_cy7c67200.v (CY7C67200 HPI)
 │   ├── vga/            ← vga_controller.v, de2_115_riscv_vga_sram.v
+│   ├── camera/         ← d5m_controller.v, ccd_capture.v, raw2rgb.v, d5m_i2c_config.v (OV5640 5MP)
 │   └── ip/picorv32/    ← cloner : git clone https://github.com/YosysHQ/picorv32.git
 ├── sw/
 │   ├── bootloader.S    ← Boot SD (2Mo, marqueur) + UART fallback "PROG?"
@@ -74,6 +76,7 @@ DE2_115_RISCV_PROJECT/
 | `0x2000_0400` | IRQ controller + 4 timers 32 bits |
 | `0x2000_0500` | USB device CY7C67200 |
 | `0x2000_0600` | LCD HD44780 16×2 |
+| `0x2000_0700` | Caméra D5M OV5640 (ctrl + SCCB) |
 | `0x4000_0000` | 4 blocs BRAM 8KB (0x4000_0000, 2000, 4000, 6000) |
 | `0x5000_0000` | SRAM frame buffer VGA (mappée) |
 
@@ -144,12 +147,12 @@ git push origin main
 
 ## 10. Prochaines étapes possibles (TODO)
 
-- [ ] Implémenter le vrai contrôleur SDRAM (sdram_phy.v est un stub)
+- [x] Implémenter le vrai contrôleur SDRAM (`hw/sdram/sdram_controller.v` — IS42S16160 32Mo @100MHz + CDC)
 - [ ] Connecter le top-level complet (tous les modules dans un seul .v)
 - [ ] Firmware CY7C67200 pour USB CDC (port série virtuel côté PC)
-- [ ] Police 8x8 complète (font8x8.c partiellement remplie)
+- [x] Police 8x8 complète (`font8x8.c` — 256 glyphes, domaine public dhepper/font8x8)
 - [ ] Double buffering VGA (2 frame buffers en SRAM, swap sur vsync)
-- [ ] Driver caméra D5M complet (CCD_Capture + RAW2RGB + I2C config)
+- [x] Driver caméra D5M complet (`hw/camera/` — CCD_Capture + RAW2RGB + I2C/SCCB config OV5640)
 - [ ] Tests unitaires HAL (simulation Verilator ou QEMU riscv32)
 - [ ] CI GitHub Actions (build RISC-V + lint Verilog)
 
@@ -163,4 +166,4 @@ git push origin main
 
 ---
 
-*Dernière mise à jour : 2025-12-18 — Projet pushé sur github.com/denislho63/de2115camera (branche main)*
+*Dernière mise à jour : 2025-12-19 — Ajout contrôleur SDRAM, police 8x8 complète (256 glyphes), driver caméra D5M (OV5640)*

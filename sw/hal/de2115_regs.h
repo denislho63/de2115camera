@@ -28,6 +28,7 @@
 #define VGA_DMA_BASE    0x200000B0u
 #define USB_DEV_BASE    0x20000500u   /* CY7C67200 USB Device (HPI) */
 #define LCD_BASE        0x20000600u   /* LCD 16x2 HD44780 */
+#define CAM_D5M_BASE    0x20000700u   /* Caméra D5M OV5640 (ccd_capture + raw2rgb + SCCB) */
 
 /* ---- BRAM blocks (4 × 8 KB) ---- */
 #define BRAM0_BASE      0x40000000u
@@ -130,6 +131,18 @@
 #define REG_LCD_CTRL  (*(volatile uint32_t *)(LCD_BASE + 0x0C))  /* clear/home/init (W) */
 #define REG_LCD_STAT  (*(volatile uint32_t *)(LCD_BASE + 0x04))  /* busy (R) */
 
+/* ---- Caméra D5M (OV5640) registers ---- */
+#define REG_CAM_CTRL       (*(volatile uint32_t *)(CAM_D5M_BASE + 0x00))  /* bit0=start, bit1=reset, bit2=snapshot */
+#define REG_CAM_STATUS     (*(volatile uint32_t *)(CAM_D5M_BASE + 0x04))  /* bit0=busy, bit1=frame_done, bit2=init_done */
+#define REG_CAM_WIDTH      (*(volatile uint32_t *)(CAM_D5M_BASE + 0x08))  /* largeur active (640) */
+#define REG_CAM_HEIGHT     (*(volatile uint32_t *)(CAM_D5M_BASE + 0x0C))  /* hauteur active (480) */
+#define REG_CAM_FRAME_ADDR (*(volatile uint32_t *)(CAM_D5M_BASE + 0x10))  /* adresse SDRAM frame buffer */
+#define REG_CAM_PIXEL      (*(volatile uint32_t *)(CAM_D5M_BASE + 0x14))  /* dernier pixel RGB565 (R) */
+#define REG_CAM_LINE_CNT   (*(volatile uint32_t *)(CAM_D5M_BASE + 0x18))  /* compteur lignes (R) */
+#define REG_CAM_FRAME_CNT  (*(volatile uint32_t *)(CAM_D5M_BASE + 0x1C))  /* compteur trames (R) */
+#define REG_CAM_I2C_CTRL   (*(volatile uint32_t *)(CAM_D5M_BASE + 0x40))  /* config SCCB */
+#define REG_CAM_I2C_STAT   (*(volatile uint32_t *)(CAM_D5M_BASE + 0x4C))  /* status SCCB */
+
 /* ---- IRQ numbers ---- */
 #define IRQ_TIMER0      0
 #define IRQ_TIMER1      1
@@ -154,6 +167,7 @@
 #define IRQ_UART_APP_RX 20
 #define IRQ_IMAGE       21
 #define IRQ_USB_DEV     22   /* CY7C67200 USB device (RX/TX) */
+#define IRQ_CAM_FRAME   23   /* D5M frame done */
 
 /* ---- DMA types ---- */
 #define DMA_T_SDRAM     0x0

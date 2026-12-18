@@ -294,7 +294,43 @@ RGB565(r,g,b)   // macro custom (r,g,b sur 8 bits)
 
 ---
 
-## 10. Exemple complet
+## 10. Caméra D5M (OV5640)
+
+```c
+#include "de2115_regs.h"
+
+// Initialise la caméra (SCCB config 640×480 RAW)
+void cam_init(void) {
+    REG_CAM_CTRL = 0x02;            // soft reset
+    for (volatile int i = 0; i < 100000; i++);
+    REG_CAM_CTRL = 0x00;
+    REG_CAM_WIDTH  = 640;
+    REG_CAM_HEIGHT = 480;
+    REG_CAM_FRAME_ADDR = SDRAM_BASE + 0x100000;  // frame buffer en SDRAM
+    // Lance l'init SCCB (bit0 de REG_CAM_I2C_CTRL)
+    REG_CAM_I2C_CTRL = 0x01;
+    while (!(REG_CAM_STATUS & 0x04)); // attendre init_done
+}
+
+// Démarre la capture (free-running)
+void cam_start(void) {
+    REG_CAM_CTRL = 0x01;            // bit0 = start_capture
+}
+
+// Capture un snapshot (1 trame)
+uint32_t cam_snapshot(void) {
+    REG_CAM_CTRL = 0x04;            // bit2 = snapshot
+    while (!(REG_CAM_STATUS & 0x02)); // attendre frame_done
+    return REG_CAM_FRAME_CNT;
+}
+
+uint32_t cam_frame_count(void) { return REG_CAM_FRAME_CNT; }
+uint32_t cam_line_count(void)  { return REG_CAM_LINE_CNT; }
+```
+
+---
+
+## 11. Exemple complet
 
 ```c
 #include "de2115_hal.h"

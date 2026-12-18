@@ -106,13 +106,36 @@ Décode les 32 bits d'adresse vers les différents périphériques (voir memory 
 
 Implémenté en `reg [31:0] mem [0:2047]` par bloc → 8 M9K par bloc.
 
-### 3.5 SDRAM Controller (rtl/sdram_phy.v)
+### 3.5 SDRAM Controller (hw/sdram/sdram_controller.v + sdram_bus_if.v)
 
-Contrôleur SDRAM physique @ 100 MHz :
-- Init : PRECHARGE ALL → 2× AUTO REFRESH → LOAD MODE (CL=3, BL=1)
-- Refresh automatique tous les 1024 cycles
-- Commandes READ/WRITE avec activation row (RAS/CAS)
-- 23 bits d'adresse word (32 MB / 4)
+Contrôleur SDRAM complet pour **IS42S16160** (32 Mo, 4 banks, 32 bits) @ 100 MHz :
+
+| Paramètre | Valeur |
+|---|---|
+| Horloge | 100 MHz (sdram_clk), DRAM_CLK en phase 0° |
+| Init | 200 µs wait → PRECHARGE ALL → 2× AUTO REFRESH → LOAD MODE (CL=2, BL=1, sequential) |
+| Refresh auto | Toutes les ~15.625 µs (64 ms / 4096 rows) |
+| Read latency | CL=2 (2 cycles @ 100 MHz) |
+| Write | Avec auto-precharge (A10=1), DQM masque par octet |
+| CDC | `sdram_bus_if.v` fait le pont 50 MHz (bus) ↔ 100 MHz (SDRAM) par handshake 2-FF |
+
+Adresse : `addr[26:0]` → row=`addr[24:12]`, bank=`addr[26:25]`, col=`addr[11:3]`.
+
+### 3.6 Caméra D5M (hw/camera/d5m_controller.v)
+
+Driver complet pour la caméra **OV5640 5MP** (TRDB-D5M) :
+
+| Sous-module | Fichier | Rôle |
+|---|---|---|
+| CCD Capture | `ccd_capture.v` | Capture pixels 12 bits depuis D5M_D/LVAL/FVAL/PIXCLK |
+| RAW→RGB | `raw2rgb.v` | Conversion Bayer RGGB → RGB565 (16 bits) |
+| Config I2C | `d5m_i2c_config.v` | SCCB/I2C pour programmer l'OV5640 (20 registres init 640×480) |
+| Top | `d5m_controller.v` | Intègre les 3 modules + registres MMIO @ `0x2000_0700` |
+
+Signaux D5M : `D5M_D[11:0]`, `D5M_PIXLCLK`, `D5M_LVAL`, `D5M_FVAL`, `D5M_STROBE`, `D5M_SCLK`, `D5M_SDATA`, `D5M_RESET_N`, `D5M_TRIGGER`, `D5M_XCLKIN` (25 MHz depuis PLL).
+
+Frame buffer destination : adresse SDRAM configurable via `REG_CAM_FRAME_ADDR`.
+IRQ `IRQ_CAM_FRAME` (23) sur chaque fin de trame.
 
 ### 3.6 SRAM Interface (rtl/sram/sram_interface.v)
 

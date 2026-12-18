@@ -1,0 +1,109 @@
+// ============================================================================
+//  ccd_capture.v — Capture de trame depuis la caméra D5M (OV5640)
+//
+//  Signaux D5M :
+//    D5M_D[11:0]   : données pixel (12 bits, Bayer RAW)
+//    D5M_PIXLCLK   : horloge pixel (PCLK)
+//    D5M_LVAL     : line valid (actif pendant une ligne)
+//    D5M_FVAL     : frame valid (actif pendant une trame)
+//    D5M_STROBE   : strobe (flash) — non utilisé ici
+//
+//  Sortie :
+//    pixel_data[11:0] + pixel_valid, synchronisés sur pixclk
+//    frame_start (1 cycle en début de trame), line_start, line_end
+//    résolution configurable : active_width, active_height
+// ============================================================================
+`default_nettype none
+
+module ccd_capture #(
+    parameter MAX_WIDTH  = 2592,   // résolution max OV5640
+    parameter MAX_HEIGHT = 1944
+) (
+    input  wire        pixclk,        // D5M_PIXLCLK
+    input  wire        rstn,
+
+    // Entrées caméra
+    input  wire [11:0] d5m_d,
+    input  wire        d5m_lval,
+    input  wire        d5m_fval,
+
+    // Configuration (from registers)
+    input  wire [15:0] cfg_width,     // largeur active (ex: 640)
+    input  wire [15:0] cfg_height,    // hauteur active (ex: 480)
+
+    // Sortie vers RAW2RGB / FIFO
+    output reg  [11:0] pixel_data,
+    output reg         pixel_valid,
+    output reg         frame_start,   // pulse 1 cycle en début de frame
+    output reg         line_start,    // pulse 1 cycle en début de ligne
+    output reg         line_end,      // pulse 1 cycle en fin de ligne
+    output reg         frame_end      // pulse 1 cycle en fin de frame
+);
+
+    reg [15:0] x_cnt, y_cnt;
+    reg        in_frame, in_line;
+    reg        fval_prev, lval_prev;
+
+    always @(posedge pixclk or negedge rstn) begin
+        if (!rstn) begin
+            x_cnt <= 0; y_cnt <= 0;
+            in_frame <= 0; in_line <= 0;
+            pixel_data <= 0; pixel_valid <= 0;
+            frame_start <= 0; line_start <= 0; line_end <= 0; frame_end <= 0;
+            fval_prev <= 0; lval_prev <= 0;
+        end else begin
+            // Clear pulses
+            frame_start <= 0; line_start <= 0; line_end <= 0; frame_end <= 0;
+            pixel_valid <= 0;
+
+            fval_prev <= d5m_fval;
+            lval_prev <= d5m_lval;
+
+            // Détection début de frame (front montant FVAL)
+            if (d5m_fval && !fval_prev) begin
+                in_frame <= 1;
+                y_cnt <= 0;
+                x_cnt <= 0;
+                frame_start <= 1;
+            end
+
+            // Détection fin de frame (front descendant FVAL)
+            if (!d5m_fval && fval_prev && in_frame) begin
+                in_frame <= 0;
+                frame_end <= 1;
+            end
+
+            if (in_frame) begin
+                // Détection début/fin de ligne
+                if (d5m_lval && !lval_prev) begin
+                    in_line <= 1;
+                    x_cnt <= 0;
+                    if (y_cnt < cfg_height)
+                        line_start <= 1;
+                end
+                if (!d5m_lval && lval_prev) begin
+                    in_line <= 0;
+                    if (y_cnt < cfg_height)
+                        line_end <= 1;
+                end
+
+                // Capture pixel si dans la zone active
+                if (d5m_lval && d5m_fval &&
+                    x_cnt < cfg_width && y_cnt < cfg_height) begin
+                    pixel_data  <= d5m_d;
+                    pixel_valid <= 1;
+                    x_cnt <= x_cnt + 1;
+                end else if (d5m_lval && d5m_fval) begin
+                    x_cnt <= x_cnt + 1;
+                end
+
+                // Incrément ligne à la fin de LVAL
+                if (!d5m_lval && lval_prev) begin
+                    y_cnt <= y_cnt + 1;
+                end
+            end
+        end
+    end
+
+endmodule
+`default_nettype wire
