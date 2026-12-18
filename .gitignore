@@ -35,3 +35,4 @@ hw/db/
 hw/*.qpf
 hw/*.qsf.bak
 *.rpt
+!hw/DE2115camera.qsf
