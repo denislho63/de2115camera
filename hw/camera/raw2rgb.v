@@ -31,7 +31,8 @@ module raw2rgb (
 
     // Sortie RGB565
     output reg  [15:0] rgb565,
-    output reg         rgb_valid,
+    output reg         rgb_valid
+);
 
     // Buffer de ligne (2 lignes pour interpolation verticale)
     // On stocke la ligne courante et la précédente
