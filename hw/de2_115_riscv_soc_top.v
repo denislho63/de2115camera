@@ -311,7 +311,7 @@ module de2_115_riscv_soc_top (
     wire [31:0] dma_reg_rdata; wire dma_reg_ready;
 
     dma_sram_fill u_dma_vga (.clk(clk_cpu), .rstn(resetn),
-        .reg_sel(sel_vga_dma), .reg_off(bus_addr[3:0]),
+        .reg_sel(sel_vga_dma), .reg_off(bus_addr[4:0]),
         .reg_wdata(bus_wdata), .reg_we(bus_req && |bus_wstrb),
         .reg_rdata(vga_dma_rdata), .reg_ready(),
         .sdram_req(), .sdram_addr(), .sdram_ready(1), .sdram_rdata(0),

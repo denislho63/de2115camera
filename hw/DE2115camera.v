@@ -369,7 +369,7 @@ module DE2115camera(
         .bram_ready(dma_bram_ready), .bram_rdata(dma_bram_rdata), .irq(dma_irq));
 
     dma_sram_fill u_dma_vga (.clk(clk_cpu), .rstn(resetn),
-        .reg_sel(sel_vga_dma), .reg_off(bus_addr[3:0]),
+        .reg_sel(sel_vga_dma), .reg_off(bus_addr[4:0]),
         .reg_wdata(bus_wdata), .reg_we(bus_req && |bus_wstrb), .reg_rdata(vga_dma_rdata), .reg_ready(),
         .sdram_req(), .sdram_addr(), .sdram_ready(1), .sdram_rdata(0),
         .sram_req(dma_sram_req), .sram_addr(dma_sram_addr), .sram_wdata(dma_sram_wdata),
