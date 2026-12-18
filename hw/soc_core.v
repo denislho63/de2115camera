@@ -194,7 +194,7 @@ module soc_core (
         .cpu_sel(sel_bram_blk), .cpu_block(bus_addr[14:13]), .cpu_addr(bus_addr[12:2]),
         .cpu_wdata(bus_wdata), .cpu_wstrb(bus_wstrb), .cpu_we(bus_req && sel_bram_blk && |bus_wstrb),
         .cpu_rdata(bram_blk_rdata),
-        .dma_sel(dma_bram_sel), .dma_req(dma_bram_req), .dma_addr(dma_bram_addr),
+        .dma_sel(dma_bram_sel), .dma_req(dma_bram_req), .dma_addr(dma_bram_addr[10:0]),
         .dma_wdata(dma_bram_wdata), .dma_we(dma_bram_we),
         .dma_ready(dma_bram_ready), .dma_rdata(dma_bram_rdata));
 

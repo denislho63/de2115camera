@@ -1,113 +1,95 @@
 // ============================================================================
-//  bram_blocks.v — 4 blocs BRAM dédiés accessibles par le DMA et le CPU
-//  Chaque bloc : 8 KB (2048 mots × 32 bits), adressable séparément.
+//  bram_blocks.v — 4 blocs BRAM 8 KB (2048×32b) — version M9K-compatible
 //
-//  Utilisation prévue : buffers de traitement (images, audio, données
-//  périphériques) accessibles rapidement par le DMA sans passer par
-//  la SDRAM.
-//
-//  Memory map CPU :
-//    0x4000_0000 : BRAM bloc 0 (8 KB)
-//    0x4000_2000 : BRAM bloc 1 (8 KB)
-//    0x4000_4000 : BRAM bloc 2 (8 KB)
-//    0x4000_6000 : BRAM bloc 3 (8 KB)
-//
-//  Accès DMA : via bram_sel[1:0], bram_addr, bram_wdata, bram_we
+//  Chaque bloc = 4 bancs 8 bits single-port, déclarés séparément.
+//  Un seul always block, mux CPU/DMA sur adresse, priorité DMA.
 // ============================================================================
 `default_nettype none
-
 module bram_blocks (
     input  wire        clk, rstn,
-
-    // Port CPU (memory-mapped, via bus système)
-    input  wire        cpu_sel,       // 1 si adresse dans la zone BRAM blocs
-    input  wire [1:0]  cpu_block,     // quel bloc (bits [14:13] de l'adresse)
-    input  wire [12:0] cpu_addr,      // adresse dans le bloc (8 KB / 4 = 2048 mots)
+    input  wire        cpu_sel,
+    input  wire [1:0]  cpu_block,
+    input  wire [10:0] cpu_addr,
     input  wire [31:0] cpu_wdata,
     input  wire [3:0]  cpu_wstrb,
     input  wire        cpu_we,
     output reg  [31:0] cpu_rdata,
-
-    // Port DMA
-    input  wire [1:0]  dma_sel,       // quel bloc
+    input  wire [1:0]  dma_sel,
     input  wire        dma_req,
-    input  wire [12:0] dma_addr,
+    input  wire [10:0] dma_addr,
     input  wire [31:0] dma_wdata,
     input  wire        dma_we,
     output reg         dma_ready,
     output reg  [31:0] dma_rdata
 );
 
-    // 4 blocs de 2048 mots × 32 bits
-    reg [31:0] mem0 [0:2047];
-    reg [31:0] mem1 [0:2047];
-    reg [31:0] mem2 [0:2047];
-    reg [31:0] mem3 [0:2047];
+    // 16 bancs nommés individuellement pour inférence M9K
+    reg [7:0] b0_0 [0:2047]; reg [7:0] b0_1 [0:2047]; reg [7:0] b0_2 [0:2047]; reg [7:0] b0_3 [0:2047];
+    reg [7:0] b1_0 [0:2047]; reg [7:0] b1_1 [0:2047]; reg [7:0] b1_2 [0:2047]; reg [7:0] b1_3 [0:2047];
+    reg [7:0] b2_0 [0:2047]; reg [7:0] b2_1 [0:2047]; reg [7:0] b2_2 [0:2047]; reg [7:0] b2_3 [0:2047];
+    reg [7:0] b3_0 [0:2047]; reg [7:0] b3_1 [0:2047]; reg [7:0] b3_2 [0:2047]; reg [7:0] b3_3 [0:2047];
 
-    // ---- Ports CPU + DMA fusionnés (un seul always : priorité DMA en écriture) ----
-    reg [1:0]  w_block;
-    reg [12:0] w_addr;
-    reg [31:0] w_data;
-    reg [3:0]  w_strb;
-    reg        w_en;
-    reg [1:0]  r_block_cpu, r_block_dma;
+    // Mux DMA/CPU
+    wire [1:0]  blk = dma_req ? dma_sel  : cpu_block;
+    wire [10:0] adr = dma_req ? dma_addr : cpu_addr;
+    wire        we  = dma_req ? dma_we   : (cpu_sel && cpu_we);
+    wire [31:0] wdt = dma_req ? dma_wdata : cpu_wdata;
+    wire [3:0]  wst = dma_req ? 4'hF     : cpu_wstrb;
+
+    reg [1:0]  cpu_blk_r, dma_blk_r;
+    reg [10:0] cpu_adr_r, dma_adr_r;
 
     always @(posedge clk) begin
-        // Sélection de l'écriture (DMA prioritaire sur le CPU)
-        if (dma_req && dma_we) begin
-            w_en <= 1; w_block <= dma_sel; w_addr <= dma_addr;
-            w_data <= dma_wdata; w_strb <= 4'hF;
-        end else if (cpu_sel && cpu_we) begin
-            w_en <= 1; w_block <= cpu_block; w_addr <= cpu_addr;
-            w_data <= cpu_wdata; w_strb <= cpu_wstrb;
-        end else begin
-            w_en <= 0; w_strb <= 4'h0;
-        end
-
-        if (w_en) begin
-            case (w_block)
+        // ---- Écriture (muxée) ----
+        if (we) begin
+            case (blk)
                 2'b00: begin
-                    if (w_strb[0]) mem0[w_addr][7:0]   <= w_data[7:0];
-                    if (w_strb[1]) mem0[w_addr][15:8]  <= w_data[15:8];
-                    if (w_strb[2]) mem0[w_addr][23:16] <= w_data[23:16];
-                    if (w_strb[3]) mem0[w_addr][31:24] <= w_data[31:24];
+                    if (wst[0]) b0_0[adr] <= wdt[7:0];
+                    if (wst[1]) b0_1[adr] <= wdt[15:8];
+                    if (wst[2]) b0_2[adr] <= wdt[23:16];
+                    if (wst[3]) b0_3[adr] <= wdt[31:24];
                 end
                 2'b01: begin
-                    if (w_strb[0]) mem1[w_addr][7:0]   <= w_data[7:0];
-                    if (w_strb[1]) mem1[w_addr][15:8]  <= w_data[15:8];
-                    if (w_strb[2]) mem1[w_addr][23:16] <= w_data[23:16];
-                    if (w_strb[3]) mem1[w_addr][31:24] <= w_data[31:24];
+                    if (wst[0]) b1_0[adr] <= wdt[7:0];
+                    if (wst[1]) b1_1[adr] <= wdt[15:8];
+                    if (wst[2]) b1_2[adr] <= wdt[23:16];
+                    if (wst[3]) b1_3[adr] <= wdt[31:24];
                 end
                 2'b10: begin
-                    if (w_strb[0]) mem2[w_addr][7:0]   <= w_data[7:0];
-                    if (w_strb[1]) mem2[w_addr][15:8]  <= w_data[15:8];
-                    if (w_strb[2]) mem2[w_addr][23:16] <= w_data[23:16];
-                    if (w_strb[3]) mem2[w_addr][31:24] <= w_data[31:24];
+                    if (wst[0]) b2_0[adr] <= wdt[7:0];
+                    if (wst[1]) b2_1[adr] <= wdt[15:8];
+                    if (wst[2]) b2_2[adr] <= wdt[23:16];
+                    if (wst[3]) b2_3[adr] <= wdt[31:24];
                 end
                 2'b11: begin
-                    if (w_strb[0]) mem3[w_addr][7:0]   <= w_data[7:0];
-                    if (w_strb[1]) mem3[w_addr][15:8]  <= w_data[15:8];
-                    if (w_strb[2]) mem3[w_addr][23:16] <= w_data[23:16];
-                    if (w_strb[3]) mem3[w_addr][31:24] <= w_data[31:24];
+                    if (wst[0]) b3_0[adr] <= wdt[7:0];
+                    if (wst[1]) b3_1[adr] <= wdt[15:8];
+                    if (wst[2]) b3_2[adr] <= wdt[23:16];
+                    if (wst[3]) b3_3[adr] <= wdt[31:24];
                 end
             endcase
         end
 
-        // Lectures
-        r_block_cpu <= cpu_block;
-        r_block_dma <= dma_sel;
-        case (r_block_cpu)
-            2'b00: cpu_rdata <= mem0[cpu_addr];
-            2'b01: cpu_rdata <= mem1[cpu_addr];
-            2'b10: cpu_rdata <= mem2[cpu_addr];
-            2'b11: cpu_rdata <= mem3[cpu_addr];
+        // ---- Pipeline adresses lecture ----
+        cpu_blk_r <= cpu_block; cpu_adr_r <= cpu_addr;
+        dma_blk_r <= dma_sel;   dma_adr_r <= dma_addr;
+
+        // ---- Lecture CPU ----
+        case (cpu_blk_r)
+            2'b00: cpu_rdata <= {b0_3[cpu_adr_r], b0_2[cpu_adr_r], b0_1[cpu_adr_r], b0_0[cpu_adr_r]};
+            2'b01: cpu_rdata <= {b1_3[cpu_adr_r], b1_2[cpu_adr_r], b1_1[cpu_adr_r], b1_0[cpu_adr_r]};
+            2'b10: cpu_rdata <= {b2_3[cpu_adr_r], b2_2[cpu_adr_r], b2_1[cpu_adr_r], b2_0[cpu_adr_r]};
+            2'b11: cpu_rdata <= {b3_3[cpu_adr_r], b3_2[cpu_adr_r], b3_1[cpu_adr_r], b3_0[cpu_adr_r]};
         endcase
-        case (r_block_dma)
-            2'b00: dma_rdata <= mem0[dma_addr];
-            2'b01: dma_rdata <= mem1[dma_addr];
-            2'b10: dma_rdata <= mem2[dma_addr];
-            2'b11: dma_rdata <= mem3[dma_addr];
+
+        // ---- Lecture DMA ----
+        case (dma_blk_r)
+            2'b00: dma_rdata <= {b0_3[dma_adr_r], b0_2[dma_adr_r], b0_1[dma_adr_r], b0_0[dma_adr_r]};
+            2'b01: dma_rdata <= {b1_3[dma_adr_r], b1_2[dma_adr_r], b1_1[dma_adr_r], b1_0[dma_adr_r]};
+            2'b10: dma_rdata <= {b2_3[dma_adr_r], b2_2[dma_adr_r], b2_1[dma_adr_r], b2_0[dma_adr_r]};
+            2'b11: dma_rdata <= {b3_3[dma_adr_r], b3_2[dma_adr_r], b3_1[dma_adr_r], b3_0[dma_adr_r]};
         endcase
+
         dma_ready <= 1;
     end
 
