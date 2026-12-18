@@ -241,6 +241,7 @@ module DE2115camera(
     wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
          sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
     wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
+    wire sel_uart_sys;
 
     // BRAM
     wire [31:0] bram_rdata, bram_blk_rdata;
@@ -322,6 +323,7 @@ module DE2115camera(
     assign sel_sd      = (bus_addr >= 32'h2000_0200 && bus_addr < 32'h2000_0220);
     assign sel_vga_dma = (bus_addr >= 32'h2000_00B0 && bus_addr < 32'h2000_00C0);
     assign sel_irq     = (bus_addr >= 32'h2000_0400 && bus_addr < 32'h2000_0490);
+    assign sel_uart_sys= (bus_addr >= 32'h2000_0300 && bus_addr < 32'h2000_0310);
     assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
 
     // ---- BRAM 32 KB ----
@@ -416,13 +418,13 @@ module DE2115camera(
 
     // ---- UART sys + app ----
     uart_sys u_uart_sys (.clk(clk_cpu), .rstn(resetn),
-        .sel(sel_uart), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
+        .sel(sel_uart_sys), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
         .we(bus_req && |bus_wstrb), .rdata(uart_sys_rdata), .ready(uart_sys_ready),
         .txd(UART_TXD), .rxd(UART_RXD));
     uart_periph u_uart_app (.clk(clk_cpu), .rstn(resetn),
         .sel(sel_uart), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
         .we(bus_req && |bus_wstrb), .rdata(uart_app_rdata), .ready(uart_app_ready),
-        .txd(UART_TXD), .rxd(UART_RXD));
+        .txd(GPIO[35]), .rxd(GPIO[34]));
     assign UART_RTS = UART_CTS;
 
     // ---- I2C / SPI ----
@@ -487,7 +489,8 @@ module DE2115camera(
             sel_sdram:     bus_rdata_mux = sdram_rdata;
             sel_hmi:       bus_rdata_mux = hmi_rdata;
             sel_lcd:       bus_rdata_mux = lcd_rdata;
-            sel_uart:      bus_rdata_mux = uart_sys_rdata | uart_app_rdata;
+            sel_uart:      bus_rdata_mux = uart_app_rdata;
+            sel_uart_sys:  bus_rdata_mux = uart_sys_rdata;
             sel_i2c_m:     bus_rdata_mux = i2c_m_rdata;
             sel_i2c_s:     bus_rdata_mux = i2c_s_rdata;
             sel_spi_m:     bus_rdata_mux = spi_m_rdata;

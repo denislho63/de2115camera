@@ -397,7 +397,7 @@ module de2_115_riscv_soc_top (
         .sel(sel_uart && bus_addr[7:4]==4'h1), .addr(bus_addr[3:2]),
         .wdata(bus_wdata), .wstrb(bus_wstrb), .we(bus_req && |bus_wstrb),
         .rdata(uart_app_rdata), .ready(uart_app_ready),
-        .txd(), .rxd(UART_RXD)
+        .txd(GPIO[35]), .rxd(GPIO[34])
     );
     wire [31:0] uart_app_rdata; wire uart_app_ready;
 
