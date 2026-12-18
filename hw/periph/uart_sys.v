@@ -28,7 +28,7 @@ module uart_sys #(parameter CLK_FREQ = 50_000_000, parameter BAUD = 460800) (
     output wire        txd,
     input  wire        rxd
 );
-    localparam integer DIV_DEFAULT = CLK_FREQ / BAUD;  // ≈ 108 pour 460800
+    localparam [15:0] DIV_DEFAULT = CLK_FREQ / BAUD;  // ≈ 217 pour 460800 @ 100 MHz
 
     reg [15:0] baud_div;
     wire [15:0] div_val = (baud_div == 0) ? DIV_DEFAULT : baud_div;
