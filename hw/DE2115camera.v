@@ -221,6 +221,8 @@ module DE2115camera(
 
     wire clk_cpu, sdram_clk, dram_clk_pin, vga_clk, d5m_xclk;
     wire resetn;
+    wire [8:0] ledg_soc;   // LEDG venant du SoC (HMI)
+    wire [17:0] ledr_soc; // LEDR venant du SoC (HMI)
 
     assign clk_cpu = CLOCK_50;
 
@@ -233,12 +235,16 @@ module DE2115camera(
 
     reset_sync u_rst (.clk(clk_cpu), .rst_n(KEY[0]), .rstn_o(resetn));
 
+    // ---- Clignotant 1 Hz indépendant sur LEDG[8] (OU avec HMI) ----
+    wire blink_1hz;
+    clignotant_1hz u_blink (.clk(clk_cpu), .rstn(resetn), .led_out(blink_1hz));
+
     soc_core u_soc (
         .clk_cpu(clk_cpu), .sdram_clk(sdram_clk), .vga_clk(vga_clk), .d5m_xclk(d5m_xclk),
         .rstn(resetn),
         .HEX0(HEX0), .HEX1(HEX1), .HEX2(HEX2), .HEX3(HEX3),
         .HEX4(HEX4), .HEX5(HEX5), .HEX6(HEX6), .HEX7(HEX7),
-        .LEDR(LEDR), .LEDG(LEDG), .KEY(KEY), .SW(SW),
+        .LEDR(ledr_soc), .LEDG(ledg_soc), .KEY(KEY), .SW(SW),
         .LCD_DATA(LCD_DATA), .LCD_EN(LCD_EN), .LCD_RS(LCD_RS),
         .LCD_RW(LCD_RW), .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON),
         .UART_TXD(UART_TXD), .UART_RXD(UART_RXD),
@@ -266,6 +272,9 @@ module DE2115camera(
 
     // ---- Pass-through stubs pour ports non utilisés ----
     assign UART_RTS = UART_CTS;
+    // LEDs : LEDG[8] = clignotant 1Hz (indépendant) OU HMI, les autres = HMI seul
+    assign LEDR = ledr_soc;
+    assign LEDG = {blink_1hz | ledg_soc[8], ledg_soc[7:0]};
     assign ENET0_GTX_CLK = ENET0_INT_N; assign ENET1_GTX_CLK = ENET1_INT_N;
     assign ENET0_MDC = ENET0_RX_COL; assign ENET1_MDC = ENET1_RX_COL;
     assign ENET0_RST_N = ENET0_RX_CRS; assign ENET1_RST_N = ENET1_RX_CRS;

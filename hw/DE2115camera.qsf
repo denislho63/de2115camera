@@ -947,6 +947,7 @@ set_global_assignment -name VERILOG_FILE common/bram_32k.v
 set_global_assignment -name VERILOG_FILE common/reset_sync.v
 set_global_assignment -name VERILOG_FILE common/seg7_dec.v
 set_global_assignment -name VERILOG_FILE common/soc_pll.v
+set_global_assignment -name VERILOG_FILE common/clignotant_1hz.v
 set_global_assignment -name VERILOG_FILE ip/picorv32/picorv32.v
 set_global_assignment -name VERILOG_FILE soc_core.v
 set_global_assignment -name VERILOG_FILE sdram/sdram_controller.v
