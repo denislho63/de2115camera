@@ -29,3 +29,9 @@ hw/ip/picorv32/*
 # Pinout exhaustif (à versionner)
 !DE2_115_ALL_PINS.pin
 !DE2_115_ALL_PINS.qsf
+
+# Quartus build artifacts
+hw/db/
+hw/*.qpf
+hw/*.qsf.bak
+*.rpt
