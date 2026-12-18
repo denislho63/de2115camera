@@ -15,7 +15,7 @@ module sdcard_spi (
     output reg         ready,
     output reg  [31:0] rdata,
     // Pins SD
-    output reg         sd_clk,
+    output wire        sd_clk,
     output wire        sd_cmd,  // MOSI
     input  wire        sd_dat0, // MISO
     output wire        sd_dat3  // CS
