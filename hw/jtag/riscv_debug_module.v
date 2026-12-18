@@ -79,6 +79,7 @@ module riscv_debug_module (
     // FSM pour les accès DMI
     localparam S_IDLE = 0, S_READ = 1, S_WRITE = 2, S_BUS = 3;
     reg [1:0] state;
+    integer i;
 
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
@@ -89,7 +90,7 @@ module riscv_debug_module (
             command <= 0;
             sbcs <= 32'h0400_0000; // sbversion=1
             sbaddress0 <= 0; sbdata0 <= 0;
-            for (int i = 0; i < 16; i++) progbuf[i] <= 0;
+            for (i = 0; i < 16; i = i + 1) progbuf[i] <= 0;
             cpu_halt_req <= 0; cpu_resume_req <= 0; cpu_reset_req <= 0;
             sb_req <= 0; sb_addr <= 0; sb_wdata <= 0; sb_wstrb <= 0; sb_we <= 0;
             dmi_rdata <= 0;
