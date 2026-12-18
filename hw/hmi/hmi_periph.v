@@ -100,17 +100,24 @@ module hmi_periph (
             // Écriture
             if (sel && we) begin
                 case (addr[4:2])
-                    3'b000: if (wstrb[0]) hex_reg[7:0]   <= wdata[7:0];
-                            if (wstrb[1]) hex_reg[15:8]  <= wdata[15:8];
-                            if (wstrb[2]) hex_reg[23:16] <= wdata[23:16];
-                            if (wstrb[3]) hex_reg[31:24] <= wdata[31:24];
-                    3'b001: if (wstrb[0]) ledr_reg[7:0]  <= wdata[7:0];
-                            if (wstrb[1]) ledr_reg[15:8] <= wdata[15:8];
-                            if (wstrb[2]) ledr_reg[17:16] <= wdata[17:16];
-                    3'b010: if (wstrb[0]) ledg_reg[7:0]  <= wdata[7:0];
-                            if (wstrb[1]) ledg_reg[8]    <= wdata[8];
-                    3'b110: if (wstrb[0]) key_irq_en     <= wdata[0];
+                    3'b000: begin
+                        if (wstrb[0]) hex_reg[7:0]   <= wdata[7:0];
+                        if (wstrb[1]) hex_reg[15:8]  <= wdata[15:8];
+                        if (wstrb[2]) hex_reg[23:16] <= wdata[23:16];
+                        if (wstrb[3]) hex_reg[31:24] <= wdata[31:24];
+                    end
+                    3'b001: begin
+                        if (wstrb[0]) ledr_reg[7:0]  <= wdata[7:0];
+                        if (wstrb[1]) ledr_reg[15:8] <= wdata[15:8];
+                        if (wstrb[2]) ledr_reg[17:16] <= wdata[17:16];
+                    end
+                    3'b010: begin
+                        if (wstrb[0]) ledg_reg[7:0]  <= wdata[7:0];
+                        if (wstrb[1]) ledg_reg[8]    <= wdata[8];
+                    end
+                    3'b110: if (wstrb[0]) key_irq_en <= wdata[0];
                     3'b111: key_edge_latch <= key_edge_latch & ~wdata[3:0]; // clear edge
+                    default: ;
                 endcase
             end
 
