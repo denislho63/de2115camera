@@ -943,7 +943,8 @@ set_global_assignment -name SDC_FILE DE2115camera.SDC
 set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
 set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
 set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
-set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Topset_global_assignment -name VERILOG_FILE common/bram_32k.v
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
+set_global_assignment -name VERILOG_FILE common/bram_32k.v
 set_global_assignment -name VERILOG_FILE common/reset_sync.v
 set_global_assignment -name VERILOG_FILE common/seg7_dec.v
 set_global_assignment -name VERILOG_FILE common/soc_pll.v
