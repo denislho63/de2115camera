@@ -36,3 +36,5 @@ hw/*.qpf
 hw/*.qsf.bak
 *.rpt
 !hw/DE2115camera.qsf
+hw/incremental_db/
+hw/*.qws
