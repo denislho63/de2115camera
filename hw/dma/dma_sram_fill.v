@@ -60,7 +60,7 @@ module dma_sram_fill (
                 4'h4: reg_rdata <= dst_base;
                 4'h8: reg_rdata <= length_reg;
                 4'hC: reg_rdata <= ctrl;
-                4'h10: reg_rdata <= {30'b0, done, busy};
+                5'h10: reg_rdata <= {30'b0, done, busy};
             endcase
 
             done <= 0;
