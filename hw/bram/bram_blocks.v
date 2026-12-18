@@ -44,62 +44,71 @@ module bram_blocks (
     reg [31:0] mem2 [0:2047];
     reg [31:0] mem3 [0:2047];
 
-    // ---- Port CPU ----
+    // ---- Ports CPU + DMA fusionnés (un seul always : priorité DMA en écriture) ----
+    reg [1:0]  w_block;
+    reg [12:0] w_addr;
+    reg [31:0] w_data;
+    reg [3:0]  w_strb;
+    reg        w_en;
+    reg [1:0]  r_block_cpu, r_block_dma;
+
     always @(posedge clk) begin
-        if (cpu_sel && cpu_we) begin
-            case (cpu_block)
+        // Sélection de l'écriture (DMA prioritaire sur le CPU)
+        if (dma_req && dma_we) begin
+            w_en <= 1; w_block <= dma_sel; w_addr <= dma_addr;
+            w_data <= dma_wdata; w_strb <= 4'hF;
+        end else if (cpu_sel && cpu_we) begin
+            w_en <= 1; w_block <= cpu_block; w_addr <= cpu_addr;
+            w_data <= cpu_wdata; w_strb <= cpu_wstrb;
+        end else begin
+            w_en <= 0; w_strb <= 4'h0;
+        end
+
+        if (w_en) begin
+            case (w_block)
                 2'b00: begin
-                    if (cpu_wstrb[0]) mem0[cpu_addr][7:0]   <= cpu_wdata[7:0];
-                    if (cpu_wstrb[1]) mem0[cpu_addr][15:8]  <= cpu_wdata[15:8];
-                    if (cpu_wstrb[2]) mem0[cpu_addr][23:16] <= cpu_wdata[23:16];
-                    if (cpu_wstrb[3]) mem0[cpu_addr][31:24] <= cpu_wdata[31:24];
+                    if (w_strb[0]) mem0[w_addr][7:0]   <= w_data[7:0];
+                    if (w_strb[1]) mem0[w_addr][15:8]  <= w_data[15:8];
+                    if (w_strb[2]) mem0[w_addr][23:16] <= w_data[23:16];
+                    if (w_strb[3]) mem0[w_addr][31:24] <= w_data[31:24];
                 end
                 2'b01: begin
-                    if (cpu_wstrb[0]) mem1[cpu_addr][7:0]   <= cpu_wdata[7:0];
-                    if (cpu_wstrb[1]) mem1[cpu_addr][15:8]  <= cpu_wdata[15:8];
-                    if (cpu_wstrb[2]) mem1[cpu_addr][23:16] <= cpu_wdata[23:16];
-                    if (cpu_wstrb[3]) mem1[cpu_addr][31:24] <= cpu_wdata[31:24];
+                    if (w_strb[0]) mem1[w_addr][7:0]   <= w_data[7:0];
+                    if (w_strb[1]) mem1[w_addr][15:8]  <= w_data[15:8];
+                    if (w_strb[2]) mem1[w_addr][23:16] <= w_data[23:16];
+                    if (w_strb[3]) mem1[w_addr][31:24] <= w_data[31:24];
                 end
                 2'b10: begin
-                    if (cpu_wstrb[0]) mem2[cpu_addr][7:0]   <= cpu_wdata[7:0];
-                    if (cpu_wstrb[1]) mem2[cpu_addr][15:8]  <= cpu_wdata[15:8];
-                    if (cpu_wstrb[2]) mem2[cpu_addr][23:16] <= cpu_wdata[23:16];
-                    if (cpu_wstrb[3]) mem2[cpu_addr][31:24] <= cpu_wdata[31:24];
+                    if (w_strb[0]) mem2[w_addr][7:0]   <= w_data[7:0];
+                    if (w_strb[1]) mem2[w_addr][15:8]  <= w_data[15:8];
+                    if (w_strb[2]) mem2[w_addr][23:16] <= w_data[23:16];
+                    if (w_strb[3]) mem2[w_addr][31:24] <= w_data[31:24];
                 end
                 2'b11: begin
-                    if (cpu_wstrb[0]) mem3[cpu_addr][7:0]   <= cpu_wdata[7:0];
-                    if (cpu_wstrb[1]) mem3[cpu_addr][15:8]  <= cpu_wdata[15:8];
-                    if (cpu_wstrb[2]) mem3[cpu_addr][23:16] <= cpu_wdata[23:16];
-                    if (cpu_wstrb[3]) mem3[cpu_addr][31:24] <= cpu_wdata[31:24];
+                    if (w_strb[0]) mem3[w_addr][7:0]   <= w_data[7:0];
+                    if (w_strb[1]) mem3[w_addr][15:8]  <= w_data[15:8];
+                    if (w_strb[2]) mem3[w_addr][23:16] <= w_data[23:16];
+                    if (w_strb[3]) mem3[w_addr][31:24] <= w_data[31:24];
                 end
             endcase
         end
-        // Read CPU
-        case (cpu_block)
+
+        // Lectures
+        r_block_cpu <= cpu_block;
+        r_block_dma <= dma_sel;
+        case (r_block_cpu)
             2'b00: cpu_rdata <= mem0[cpu_addr];
             2'b01: cpu_rdata <= mem1[cpu_addr];
             2'b10: cpu_rdata <= mem2[cpu_addr];
             2'b11: cpu_rdata <= mem3[cpu_addr];
         endcase
-    end
-
-    // ---- Port DMA ----
-    always @(posedge clk) begin
-        dma_ready <= 1;
-        if (dma_req && dma_we) begin
-            case (dma_sel)
-                2'b00: mem0[dma_addr] <= dma_wdata;
-                2'b01: mem1[dma_addr] <= dma_wdata;
-                2'b10: mem2[dma_addr] <= dma_wdata;
-                2'b11: mem3[dma_addr] <= dma_wdata;
-            endcase
-        end
-        case (dma_sel)
+        case (r_block_dma)
             2'b00: dma_rdata <= mem0[dma_addr];
             2'b01: dma_rdata <= mem1[dma_addr];
             2'b10: dma_rdata <= mem2[dma_addr];
             2'b11: dma_rdata <= mem3[dma_addr];
         endcase
+        dma_ready <= 1;
     end
 
 endmodule
