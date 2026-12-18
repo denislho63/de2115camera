@@ -122,7 +122,6 @@ module irq_controller (
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
             gpio_prev <= 4'b0;
-            edge_cfg  <= 4'b1111;  // front montant par défaut
         end else begin
             gpio_prev <= gpio_irq_in;
         end
@@ -184,7 +183,6 @@ module irq_controller (
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
             irq_status <= 0;
-            irq_enable <= 0;
         end else begin
             // Set sur front montant des sources
             irq_status <= irq_status | irq_raw;
@@ -206,8 +204,10 @@ module irq_controller (
     // ---- Accès registres CPU ----
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
-            reg_rdata <= 0;
-            reg_ready <= 1;
+            reg_rdata  <= 0;
+            reg_ready  <= 1;
+            irq_enable <= 0;
+            edge_cfg   <= 4'b1111;
         end else begin
             reg_ready <= 1;
             // Registres IRQ globaux : 0x00-0x0F
