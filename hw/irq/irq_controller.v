@@ -133,6 +133,8 @@ module irq_controller (
 
     // Sélection selon edge_cfg : si edge_cfg[i]=1 → rising, sinon falling
     wire [3:0] gpio_edge;
+    wire [1:0] t_sel;          // sélection timer (déclaré au niveau module)
+    assign t_sel = reg_off[5:4];
     assign gpio_edge[0] = edge_cfg[0] ? gpio_rising[0]  : gpio_falling[0];
     assign gpio_edge[1] = edge_cfg[1] ? gpio_rising[1]  : gpio_falling[1];
     assign gpio_edge[2] = edge_cfg[2] ? gpio_rising[2]  : gpio_falling[2];
@@ -228,7 +230,6 @@ module irq_controller (
             end
             // Timers : 0x40 + n*0x10
             else if (reg_off >= 8'h40 && reg_off < 8'h80) begin
-                wire [1:0] t_sel = reg_off[5:4];
                 if (reg_we) begin
                     case (reg_off[3:2])
                         2'b00: timer_compare[t_sel] <= reg_wdata;  // COMPARE
