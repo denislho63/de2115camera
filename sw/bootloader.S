@@ -137,6 +137,11 @@ _start:
     la   a2, str_starting       # chaîne
     li   a3, 0x7E0              # vert
     call vga_puts
+    # Test vga_tag_hex8 hors auto-test : ligne 2 "T=12345678"
+    li   a0, 2
+    li   a1, 'T'
+    li   a2, 0x12345678
+    call vga_tag_hex8
     # NE PAS restaurer hex_show(1) — on veut voir la valeur SRAM lue sur HEX
     call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
@@ -628,22 +633,22 @@ vga_tag_hex8:
     mv   s1, a2              # value
     mv   s2, a1              # tag
     mv   a0, s0
-    li   a1, 0x7E0           # vert
+    li   a1, 0                # fond noir
     call vga_clear_line      # vga_clear_line(a0=line, a1=color)
     li   a0, 0
     mv   a1, s0
     mv   a2, s2              # tag
-    li   a3, 0x7E0
+    li   a3, 0xFFFF          # blanc
     call vga_putchar         # col 0 = tag
     li   a0, 1
     mv   a1, s0
     li   a2, '='
-    li   a3, 0x7E0
+    li   a3, 0xFFFF          # blanc
     call vga_putchar         # col 1 = '='
     li   a0, 2
     mv   a1, s0
     mv   a2, s1              # value
-    li   a3, 0xFFFF          # blanc
+    li   a3, 0x7E0           # vert
     call vga_puthex8         # col 2..9 = valeur 8 hex
     lw   ra, 0(sp)
     lw   s0, 4(sp)
