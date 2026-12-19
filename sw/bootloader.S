@@ -63,7 +63,7 @@ str_uart_ok: .ascii "UART\n"
 #  _start
 # ============================================================================
 _start:
-    li   sp, 0x11FFFFF0
+    li   sp, 0x00007FF0      # stack dans la BRAM 32k (haut), pas en SDRAM
     .option push
     .option norelax
     la   gp, __global_pointer$

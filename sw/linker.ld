@@ -35,5 +35,7 @@ SECTIONS
         *(COMMON)
     } > BRAM
 
+    . = ALIGN(4);
+    _stack_top = ORIGIN(BRAM) + LENGTH(BRAM) - 16;  /* 0x00007FF0 — stack en BRAM */
     _end = .;
 }

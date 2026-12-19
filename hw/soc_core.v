@@ -151,7 +151,7 @@ module soc_core (
 
     // ---- PicoRV32 CPU ----
     picorv32 #(.ENABLE_MUL(1), .ENABLE_DIV(1), .ENABLE_IRQ(1),
-               .PROGADDR_RESET(32'h0000_0000), .STACKADDR(32'h11FF_FFF0)) u_cpu (
+               .PROGADDR_RESET(32'h0000_0000), .STACKADDR(32'h0000_7FF0)) u_cpu (
         .clk(clk_cpu), .resetn(rstn),
         .mem_valid(cpu_valid), .mem_instr(), .mem_ready(cpu_ready),
         .mem_addr(cpu_addr), .mem_wdata(cpu_wdata), .mem_wstrb(cpu_wstrb),
