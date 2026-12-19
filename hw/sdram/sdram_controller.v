@@ -76,7 +76,9 @@ module sdram_controller #(
 
     wire [12:0] row_addr = addr_lat[24:12];
     wire [1:0]  bank_sel = addr_lat[26:25];
-    wire [8:0]  col_addr = addr_lat[11:3];
+    wire [9:0]  col_addr = addr_lat[11:2];  // 10 bits colonne (32-bit bus)
+    // A10=1 → auto-precharge après read/write
+    wire [12:0] col_ap   = {2'b0, 1'b1, col_addr};
 
     reg [31:0] dq_out;
     reg        dq_oe;
@@ -142,7 +144,7 @@ module sdram_controller #(
                             if (wstrb_lat != 0) begin
                                 state <= S_WRITE;
                                 DRAM_CS_N  <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 0;
-                                DRAM_ADDR  <= {1'b1, 3'b0, col_addr}; // A10=1 auto-precharge
+                                DRAM_ADDR  <= {col_ap}; // A10=1 auto-precharge
                                 DRAM_BA    <= bank_sel;
                                 DRAM_DQM   <= ~wstrb_lat;
                                 dq_out     <= wdata_lat;
@@ -150,7 +152,7 @@ module sdram_controller #(
                             end else begin
                                 state <= S_READ;
                                 DRAM_CS_N  <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 1;
-                                DRAM_ADDR  <= {1'b1, 3'b0, col_addr};
+                                DRAM_ADDR  <= {col_ap};
                                 DRAM_BA    <= bank_sel;
                                 DRAM_DQM   <= 4'h0;
                                 dq_oe      <= 0;
