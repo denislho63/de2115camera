@@ -135,9 +135,11 @@ Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 | `E` | Erreur BRAM | test_bram() KO → boucle infinie |
 | `A` | Erreur SRAM | test_sram() KO → boucle infinie |
 | `D` | Erreur SDRAM | test_sdram() KO → continue quand même |
-| `2` | Chargement SDCard | SD OK, lit 2 Mo → SDRAM |
-| `3` | Chargement UART | Pas de SD, attend `PROG?` sur UART 460800 |
+| `2` | Chargement SDCard | SW[0]=1 et SD OK, lit 2 Mo → SDRAM |
+| `3` | Chargement UART | SW[0]=0 ou pas de SD, attend `PROG?` sur UART 460800 |
 | `5` | Jump to application | Saut vers `0x1000_0000` |
+
+**Sélection boot** : `SW[0]=1` → tentative SD, `SW[0]=0` → UART direct.
 
 UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
 
@@ -145,12 +147,12 @@ UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` 
 
 - ✅ CPU démarre, BRAM OK (affiche `1`)
 - ✅ `call`/`ret` OK (bus_arbiter FSM corrigé, latence BRAM gérée)
-- 🔧 **test_sram() corrigé** (commit `0f7e797`) — le bus_arbiter n'attendait pas `bus_ready` pour les slaves lents :
-  - `bus_arbiter.v` : S_REQ→S_WAIT systématique, S_WAIT attend `bus_ready` avant S_DONE ; `cpu_ready = gnt && (S_WAIT && bus_ready)`
-  - `sram_interface.v` : latch de la requête (`sys_busy`), gel du FSM VGA pendant l'accès sys (2 cycles exclusifs), `sys_ready=0` dès détection requête
-  - SOF recompilé + programmé (11:36) → **observer HEX0 : `1` puis plus `A` si OK**
-- ⬜ test_sdram() non encore validé (arrive après test_sram)
-- ⬜ Boot SD/UART non testé
+- ✅ **test_sram() OK** — bus_arbiter attend `bus_ready`, sram_interface latch+gel VGA
+- ✅ **test_sdram() OK** — vrai ALTPLL (100MHz + DRAM_CLK -3ns), CDC par toggle, `bus_ready` connecté à `sdram_ready`
+- ✅ **Séquence boot OK** : `1` → tests → `3` (UART) si SW[0]=0, ou `2` (SD) si SW[0]=1
+- ✅ Détection absence carte SD : SW[0]=0 → saute SD, va direct en UART
+- ⬜ Boot UART end-to-end (envoi marqueur + 64 Ko → SDRAM → jump `5`)
+- ⬜ Boot SD end-to-end (avec carte SD insérée)
 
 ## 9. Points d'attention / décisions prises
 
@@ -193,9 +195,11 @@ Le `.sof` est généré dans `hw/` et copié à la racine du projet.
 - [x] Toolchain RISC-V Windows + build.cmd autonome
 - [x] Démarrage 100% BRAM (stack 0x7FF0)
 - [x] bus_arbiter FSM avec handshake correct
-- [x] **Fixer test_sram()** — bus_arbiter attend bus_ready, sram_interface latch+gel VGA (commit `0f7e797`)
-- [ ] Valider test_sdram() (affiche `D` si KO)
-- [ ] Boot SD/UART end-to-end
+- [x] **test_sram() OK** — bus_arbiter attend bus_ready, sram_interface latch+gel VGA
+- [x] **test_sdram() OK** — vrai ALTPLL, CDC toggle, bus_ready connecté
+- [x] **Séquence boot `1`→`3` validée** (SW[0]=0 → UART)
+- [ ] Boot UART end-to-end (marqueur + 64 Ko → SDRAM → `5`)
+- [ ] Boot SD end-to-end (SW[0]=1 + carte SD)
 - [ ] Firmware CY7C67200 USB CDC
 - [ ] Double buffering VGA
 - [ ] CI GitHub Actions
