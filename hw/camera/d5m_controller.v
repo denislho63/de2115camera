@@ -175,23 +175,39 @@ module d5m_controller (
     reg        got_first;
     reg [31:0] frame_pix_cnt;   // pixels dans la trame courante
     reg [31:0] frame_pix_last;  // pixels de la dernière trame (latch à frame_end)
+    reg [31:0] frame_line_cnt;  // lignes dans la trame courante
+    reg [31:0] frame_line_last; // lignes de la dernière trame
+    reg [31:0] frame_fval_cnt;  // cycles FVAL=1 dans la trame courante
+    reg [31:0] frame_fval_last; // cycles FVAL=1 de la dernière trame
     always @(posedge D5M_PIXLCLK or negedge rstn) begin
         if (!rstn) begin
             frame_cnt <= 0; line_cnt <= 0;
             pix_count <= 0; pixclk_cnt <= 0; fval_cnt <= 0;
             first_pixel <= 0; got_first <= 0;
             frame_pix_cnt <= 0; frame_pix_last <= 0;
+            frame_line_cnt <= 0; frame_line_last <= 0;
+            frame_fval_cnt <= 0; frame_fval_last <= 0;
         end else begin
             pixclk_cnt <= pixclk_cnt + 1;
-            if (D5M_FVAL) fval_cnt <= fval_cnt + 1;
+            if (D5M_FVAL) begin
+                fval_cnt <= fval_cnt + 1;
+                frame_fval_cnt <= frame_fval_cnt + 1;
+            end
             if (frame_end) begin
                 frame_cnt <= frame_cnt + 1;
                 frame_pix_last <= frame_pix_cnt;
+                frame_line_last <= frame_line_cnt;
+                frame_fval_last <= frame_fval_cnt;
             end
-            if (line_end)  line_cnt  <= line_cnt + 1;
+            if (line_end) begin
+                line_cnt  <= line_cnt + 1;
+                frame_line_cnt <= frame_line_cnt + 1;
+            end
             if (frame_start) begin
                 line_cnt <= 0;
                 frame_pix_cnt <= 0;
+                frame_line_cnt <= 0;
+                frame_fval_cnt <= 0;
             end
             if (raw_valid) begin
                 pix_count <= pix_count + 1;
@@ -245,6 +261,8 @@ module d5m_controller (
                     6'h0A: reg_rdata <= pixclk_cnt;       // 0x28
                     6'h0B: reg_rdata <= fval_cnt;         // 0x2C
                     6'h0C: reg_rdata <= frame_pix_last;   // 0x30 pixels/trame
+                    6'h0D: reg_rdata <= frame_line_last;  // 0x34 lignes/trame
+                    6'h0E: reg_rdata <= frame_fval_last;  // 0x38 cycles FVAL/trame
                     default: reg_rdata <= i2c_rdata; // 0x40+ → I2C config
                 endcase
                 reg_ready <= 1;

@@ -1062,6 +1062,18 @@ autotest_show:
     lw   a2, 0(t0)
     li   a3, 24
     call vga_tag_hex8c
+    li   a0, 6
+    li   a1, 'B'
+    li   t0, 0x20000734
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 7
+    li   a1, 'C'
+    li   t0, 0x20000738
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
 
     j    autotest_loop
 
