@@ -108,12 +108,12 @@ mem_sram_ok:
     # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)
 mem_sdram_ok:
 
-    # ---- KEY[1] enfoncée → auto-test caméra (bypass SD/UART/Flash) ----
-    li   t0, 0x2000000C        # REG_KEY
+    # ---- SW[1] activé → auto-test caméra (bypass SD/UART/Flash) ----
+    li   t0, 0x20000010        # REG_SW
     lw   t1, 0(t0)
-    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
-    bnez t1, no_autotest       # si KEY[1] relâchée (bit=1) → boot normal
-    j    autotest_camera       # KEY[1] enfoncée → auto-test
+    andi t1, t1, 2             # bit1 = SW[1]
+    beqz t1, no_autotest       # si SW[1]=0 → boot normal
+    j    autotest_camera       # SW[1]=1 → auto-test
 
 no_autotest:
 
@@ -655,11 +655,11 @@ autotest_i2c_done:
     sw   t1, 0(t0)
 
 autotest_loop:
-    # ---- Vérifier KEY[1] relâchée → sortir ----
-    li   t0, REG_KEY
+    # ---- Vérifier SW[1] désactivé → sortir ----
+    li   t0, 0x20000010        # REG_SW
     lw   t1, 0(t0)
-    andi t1, t1, 2            # bit1 = KEY[1] (actif bas: 0=enfoncée, 1=relâchée)
-    bnez t1, autotest_done    # KEY[1] relâchée → fin auto-test
+    andi t1, t1, 2             # bit1 = SW[1]
+    beqz t1, autotest_done     # SW[1]=0 → fin auto-test
 
     # ---- Déclencher capture : d'abord désarme (0x10), puis arme+trigger (0x13) ----
     li   t0, CAM_ENG_CTRL
@@ -681,37 +681,23 @@ autotest_wait:
 
 autotest_count_pixels:
 
-    # ---- Compter pixels gris > 128 dans BUF0 ----
+    # ---- Compter pixels gris > 128 dans BUF0 (1 pixel par mot 32 bits, bits[15:0]) ----
     li   t0, SDRAM_BASE       # adresse buffer
     li   t1, CAM_W
     li   t2, CAM_H
-    mul  t1, t1, t2           # total pixels
-    srli t1, t1, 1            # mots 32 bits (2 pixels/mot)
+    mul  t1, t1, t2           # total pixels = total mots
     li   t3, 0                # compteur bruit
 autotest_count:
     beqz t1, autotest_disp
-    lw   t4, 0(t0)            # mot 32 bits = 2 pixels RGB565
-    # pixel pair = t4[15:0], pixel impair = t4[31:16]
-    # Conversion gray8 simplifiée: Y ≈ (R5*77 + G6*150 + B5*29) >> 8
-    # Mais on approxime: gray ≈ G6 << 2 (canal vert dominant en grayscale)
-    # Pour plus de précision, on fait la vraie formule sur chaque pixel
-    mv   a0, t4
-    slli a0, a0, 16; srli a0, a0, 16       # pixel pair
+    lw   t4, 0(t0)            # mot 32 bits = 1 pixel RGB565 en [15:0]
+    slli a0, t4, 16; srli a0, a0, 16   # extraire 16 bits bas
     call rgb565_gray
     li   t5, NOISE_THR
-    bgtu a0, t5, autotest_noise1
-    j    autotest_next1
-autotest_noise1:
+    bgtu a0, t5, autotest_noise
+    j    autotest_next
+autotest_noise:
     addi t3, t3, 1
-autotest_next1:
-    srli a0, t4, 16           # pixel impair
-    call rgb565_gray
-    li   t5, NOISE_THR
-    bgtu a0, t5, autotest_noise2
-    j    autotest_next2
-autotest_noise2:
-    addi t3, t3, 1
-autotest_next2:
+autotest_next:
     addi t0, t0, 4
     addi t1, t1, -1
     j    autotest_count
@@ -727,16 +713,26 @@ autotest_disp:
     sw   t3, 0(t0)
 
     # ---- Copier le buffer SDRAM → SRAM (frame buffer VGA) ----
-    # 640*480 pixels RGB565 = 614400 octets = 153600 mots 32 bits
+    # SDRAM: 1 pixel RGB565 par mot 32 bits (bits[15:0])
+    # SRAM VGA: 2 pixels RGB565 par mot 32 bits (frame buffer 16 bits/mot)
+    # → lit 2 mots SDRAM, écrit 1 mot SRAM = {pix1, pix0}
     li   t0, SDRAM_BASE       # src SDRAM (BUF0)
     li   t1, 0x50000000       # dst SRAM (VGA frame buffer)
-    li   t2, 153600           # 153600 mots 32 bits
+    li   t2, CAM_W
+    li   t3, CAM_H
+    mul  t2, t2, t3
+    srli t2, t2, 1            # nombre de mots SRAM (2 pixels par mot)
 autotest_copy:
     beqz t2, autotest_loop
-    lw   t3, 0(t0)
+    lw   t3, 0(t0)            # pixel 0 (bits[15:0])
+    slli t3, t3, 16; srli t3, t3, 16
+    lw   t4, 4(t0)            # pixel 1 (bits[15:0])
+    slli t4, t4, 16; srli t4, t4, 16
+    slli t4, t4, 16           # pixel 1 dans [31:16]
+    or   t3, t3, t4           # {pix1, pix0}
     sw   t3, 0(t1)
-    addi t0, t0, 4
-    addi t1, t1, 4
+    addi t0, t0, 8            # 2 mots SDRAM lus
+    addi t1, t1, 4            # 1 mot SRAM écrit
     addi t2, t2, -1
     j    autotest_copy
 

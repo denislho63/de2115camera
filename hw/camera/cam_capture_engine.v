@@ -127,8 +127,8 @@ module cam_capture_engine (
     assign buffer_status = buf_idx;
     assign frame_done_irq = frame_done_sticky;
 
-    // Taille image = width × height × 2 octets / 4 = (w*h)/2 mots 32 bits
-    wire [31:0] img_size_w = (cam_width * cam_height) >> 1;
+    // Taille image = width × height mots 32 bits (1 pixel RGB565 par mot, upper 16 bits = 0)
+    wire [31:0] img_size_w = cam_width * cam_height;
 
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
@@ -166,18 +166,12 @@ module cam_capture_engine (
 
                 S_CAPTURE: begin
                     if (pix_pulse && pix_cnt < img_size_w) begin
-                        // Écrit 2 pixels RGB565 par mot 32 bits
-                        if (pix_cnt[0]) begin
-                            // Pixel impair : assemble avec le précédent
-                            sdram_req   <= 1;
-                            sdram_addr  <= wr_addr;
-                            sdram_wdata <= {pix_sync2, pix_sync1}; // [31:16]=pix impair, [15:0]=pix pair
-                            sdram_wstrb <= 4'hF;
-                            pix_cnt     <= pix_cnt + 1;
-                        end else begin
-                            // Pixel pair : garde en attente, sera assemblé au suivant
-                            pix_cnt <= pix_cnt + 1;
-                        end
+                        // 1 pixel RGB565 par mot 32 bits (upper 16 bits = 0)
+                        sdram_req   <= 1;
+                        sdram_addr  <= wr_addr;
+                        sdram_wdata <= {16'h0, pix_sync2};
+                        sdram_wstrb <= 4'h3;   // écrit seulement les 16 bits bas
+                        pix_cnt     <= pix_cnt + 1;
                     end else if (frame_end_pulse || pix_cnt >= img_size_w) begin
                         sdram_req <= 0;
                         state <= S_DONE;
