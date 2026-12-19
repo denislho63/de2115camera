@@ -69,6 +69,8 @@ module cam_capture_engine (
 
     wire start_capture  = cam_ctrl[0];
     wire sw_trigger     = cam_ctrl[1];
+    reg  sw_trig_prev;
+    wire sw_trig_pulse  = sw_trigger & ~sw_trig_prev;  // front montant uniquement
     wire enable_timer   = cam_ctrl[2];
     wire enable_gpio    = cam_ctrl[3];
     wire single_shot    = cam_ctrl[4];
@@ -87,6 +89,7 @@ module cam_capture_engine (
         if (!rstn) begin
             pix_sync1<=0; pix_sync2<=0;
             val_sync1<=0; val_sync2<=0; val_prev<=0;
+            sw_trig_prev<=0;
             fsync1<=0; fsync2<=0; fsync_prev<=0;
             esync1<=0; esync2<=0; esync_prev<=0;
         end else begin
@@ -94,6 +97,7 @@ module cam_capture_engine (
             val_sync1 <= pix_valid; val_sync2 <= val_sync1; val_prev <= val_sync2;
             fsync1 <= frame_start;  fsync2 <= fsync1; fsync_prev <= fsync2;
             esync1 <= frame_end;    esync2 <= esync1; esync_prev <= esync2;
+            sw_trig_prev <= sw_trigger;
         end
     end
 
@@ -160,7 +164,7 @@ module cam_capture_engine (
                 S_ARMED: begin
                     sdram_req <= 0;
                     // Attente d'un trigger
-                    if (sw_trigger || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
+                    if (sw_trig_pulse || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
                         frame_done_sticky <= 0;  // clear done au nouveau trigger
                         wr_addr <= (buf_idx == 0) ? cam_buf0 : cam_buf1;
                         pix_cnt <= 0;
