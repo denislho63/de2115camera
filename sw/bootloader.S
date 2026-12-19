@@ -708,14 +708,14 @@ vga_th_store:
 #  jusqu'à relâchement de KEY[1]. Papier noir/blanc devant caméra = test rapide.
 # ============================================================================
 .equ CAM_ENG_BASE,   0x20000800
-.equ CAM_ENG_CTRL,   0x20000800
-.equ CAM_ENG_STATUS, 0x20000804
-.equ CAM_ENG_WIDTH,  0x20000808
-.equ CAM_ENG_HEIGHT, 0x2000080C
-.equ CAM_ENG_BUF0,   0x20000810
-.equ CAM_ENG_BUF1,   0x20000814
-.equ CAM_ENG_TIMER,  0x20000818
-.equ CAM_ENG_FCNT,   0x2000081C
+.equ CAM_ENG_CTRL,   0x20000820
+.equ CAM_ENG_STATUS, 0x20000824
+.equ CAM_ENG_WIDTH,  0x20000828
+.equ CAM_ENG_HEIGHT, 0x2000082C
+.equ CAM_ENG_BUF0,   0x20000830
+.equ CAM_ENG_BUF1,   0x20000834
+.equ CAM_ENG_TIMER,  0x20000838
+.equ CAM_ENG_FCNT,   0x2000083C
 .equ REG_KEY,        0x2000000C
 .equ CAM_W,          640
 .equ CAM_H,          480
