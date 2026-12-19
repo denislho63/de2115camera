@@ -59,6 +59,8 @@ str_uart_ok: .ascii "UART\n"
 str_camtest: .ascii "CamTest\n"
 str_starting: .ascii "Starting"
     .byte 0
+str_testtag: .ascii "T=12345678"
+    .byte 0
 
 # ---- Police 8x8 minimale pour affichage VGA (chiffres hex 0-9, A-F) ----
 # Chaque glyphe = 8 octets, bit 7 = pixel gauche
@@ -143,8 +145,13 @@ _start:
     la   a2, str_starting       # chaîne
     li   a3, 0x7E0              # vert
     call vga_puts
-    # Test vga_tag_hex8 hors auto-test : ligne 2 "T=12345678"
-    li   a0, 2
+    # Test affichage hors auto-test : ligne 2 via vga_puts (connu bon), ligne 3 via vga_tag_hex8
+    li   a0, 0
+    li   a1, 2
+    la   a2, str_testtag
+    li   a3, 0xFFFF
+    call vga_puts
+    li   a0, 3
     li   a1, 'T'
     li   a2, 0x12345678
     call vga_tag_hex8
@@ -1052,7 +1059,7 @@ vga_c_upper:
 vga_c_num:  li t0,'0'; sub a2,a2,t0; j vga_c_lut
 vga_c_hex:  li t0,'A'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
 vga_c_hexl: li t0,'a'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
-vga_c_sp:   li a2, 16
+vga_c_sp:   li a2, 16; j vga_c_lut
 vga_c_S:    li a2, 17; j vga_c_lut
 vga_c_t:    li a2, 18; j vga_c_lut
 vga_c_a:    li a2, 19; j vga_c_lut
