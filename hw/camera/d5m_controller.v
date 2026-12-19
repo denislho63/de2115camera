@@ -168,13 +168,24 @@ module d5m_controller (
     end
 
     // ---- Compteurs ----
+    reg [31:0] pix_count;       // compteur total de pixel_valid (debug)
+    reg [11:0] first_pixel;     // premier pixel reçu (debug)
+    reg        got_first;
     always @(posedge D5M_PIXLCLK or negedge rstn) begin
         if (!rstn) begin
             frame_cnt <= 0; line_cnt <= 0;
+            pix_count <= 0; first_pixel <= 0; got_first <= 0;
         end else begin
             if (frame_end) frame_cnt <= frame_cnt + 1;
             if (line_end)  line_cnt  <= line_cnt + 1;
             if (frame_start) line_cnt <= 0;
+            if (raw_valid) begin
+                pix_count <= pix_count + 1;
+                if (!got_first) begin
+                    first_pixel <= raw_data;
+                    got_first <= 1;
+                end
+            end
         end
     end
 
@@ -214,6 +225,8 @@ module d5m_controller (
                     6'h05: reg_rdata <= {16'h0, rgb565};
                     6'h06: reg_rdata <= line_cnt;
                     6'h07: reg_rdata <= frame_cnt;
+                    6'h08: reg_rdata <= pix_count;        // 0x20 debug pixel count
+                    6'h09: reg_rdata <= {20'h0, got_first, first_pixel}; // 0x24 debug first pixel
                     default: reg_rdata <= i2c_rdata; // 0x40+ → I2C config
                 endcase
                 reg_ready <= 1;

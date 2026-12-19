@@ -636,23 +636,22 @@ autotest_i2c_done:
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
     call delay_1s
 
-    # Debug: afficher line_cnt (HEX4-5) + frame_cnt d5m (HEX6-7) — si >0, la caméra envoie des signaux
-    li   t0, 0x2000071C       # REG_CAM_FRAME_CNT (d5m_controller)
+    # Debug: pix_count (HEX4-7) + first_pixel (HEX0-3) du d5m_controller
+    li   t0, 0x20000720       # REG_CAM pix_count (0x20000700+0x20)
     lw   t1, 0(t0)
-    slli t1, t1, 16           # frame_cnt dans HEX6-7
-    li   t0, 0x20000718       # REG_CAM_LINE_CNT
+    li   t0, 0x20000724       # first_pixel (0x20000700+0x24)
     lw   t2, 0(t0)
-    slli t2, t2, 16; srli t2, t2, 16   # 16 bits
+    slli t1, t1, 16           # pix_count dans HEX4-7
+    slli t2, t2, 16; srli t2, t2, 16
     or   t1, t1, t2
     li   t0, HEX_BASE
     sw   t1, 0(t0)
     call delay_1s
-    # relire pour voir si ça bouge
-    li   t0, 0x2000071C
+    li   t0, 0x20000720
     lw   t1, 0(t0)
-    slli t1, t1, 16
-    li   t0, 0x20000718
+    li   t0, 0x20000724
     lw   t2, 0(t0)
+    slli t1, t1, 16
     slli t2, t2, 16; srli t2, t2, 16
     or   t1, t1, t2
     li   t0, HEX_BASE
