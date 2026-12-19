@@ -119,7 +119,7 @@ module cam_capture_engine (
     end
 
     // ---- FSM de capture ----
-    localparam S_IDLE = 3'd0, S_ARMED = 3'd1, S_CAPTURE = 3'd2, S_DONE = 3'd3;
+    localparam S_IDLE = 3'd0, S_ARMED = 3'd1, S_CAPTURE = 3'd2, S_DONE = 3'd3, S_WAIT_FRAME = 3'd4;
     reg [2:0] state;
     reg [1:0] buf_idx;         // 0 ou 1 : buffer courant
     reg [31:0] wr_addr;        // adresse SDRAM courante
@@ -166,6 +166,13 @@ module cam_capture_engine (
                     // Attente d'un trigger
                     if (sw_trig_pulse || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
                         frame_done_sticky <= 0;  // clear done au nouveau trigger
+                        state <= S_WAIT_FRAME;   // attend le prochain début de trame
+                    end
+                end
+
+                S_WAIT_FRAME: begin
+                    sdram_req <= 0;
+                    if (frame_start_pulse) begin
                         wr_addr <= (buf_idx == 0) ? cam_buf0 : cam_buf1;
                         pix_cnt <= 0;
                         state <= S_CAPTURE;
