@@ -575,8 +575,6 @@ autotest_camera:
     call uart_puts
 
     # ---- Init SCCB (config OV5640 via I2C) ----
-    li   a0, 0x1              # étape 1: SCCB init
-    call hex_show
     li   t0, 0x20000740       # CAM I2C CTRL
     li   t1, 1                # start init
     sw   t1, 0(t0)
@@ -591,8 +589,7 @@ autotest_i2c_wait:
     addi t3, t3, -1
     j    autotest_i2c_wait
 autotest_i2c_done:
-    li   a0, 0x2              # étape 2: SCCB done
-    call hex_show
+    # (stage SCCB done — pas d'affichage intermédiaire)
 
     # ---- Activer start_capture du d5m_controller (0x20000700 bit0) ----
     li   t0, 0x20000700       # REG_CAM_CTRL
