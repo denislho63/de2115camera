@@ -575,14 +575,14 @@ autotest_camera:
     call uart_puts
 
     # ---- Init SCCB (config OV5640 via I2C) ----
-    # Registres I2C caméra: 0x20000740 (CTRL), 0x2000074C (STATUS)
-    # bit0 CTRL = start_init, bit1 STATUS = done
+    li   a0, 0x1              # étape 1: SCCB init
+    call hex_show
     li   t0, 0x20000740       # CAM I2C CTRL
     li   t1, 1                # start init
     sw   t1, 0(t0)
-    # Attendre init_done (timeout ~5s)
+    # Attendre init_done (timeout ~2s)
     li   t0, 0x2000074C       # CAM I2C STATUS
-    li   t3, 250000000        # timeout ~5s
+    li   t3, 7000000          # ~2s (7M × 15 cycles / 50MHz)
 autotest_i2c_wait:
     beqz t3, autotest_i2c_done
     lw   t1, 0(t0)
@@ -591,6 +591,8 @@ autotest_i2c_wait:
     addi t3, t3, -1
     j    autotest_i2c_wait
 autotest_i2c_done:
+    li   a0, 0x2              # étape 2: SCCB done
+    call hex_show
 
     # ---- Activer start_capture du d5m_controller (0x20000700 bit0) ----
     li   t0, 0x20000700       # REG_CAM_CTRL
@@ -632,7 +634,8 @@ autotest_i2c_done:
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
     call delay_1s
-    call delay_1s
+    li   a0, 0x3              # étape 3: prêt, entre dans la boucle
+    call hex_show
 
 autotest_loop:
     # ---- Vérifier KEY[1] relâchée → sortir ----
