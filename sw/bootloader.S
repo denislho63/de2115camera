@@ -56,6 +56,7 @@ str_sdram:  .ascii "SDRAM\n"
 str_jump:   .ascii "Jump\n"
 str_prog:   .ascii "PROG?\n"
 str_uart_ok: .ascii "UART\n"
+str_camtest: .ascii "CamTest\n"
 
     .section .text.boot
 
@@ -106,6 +107,15 @@ mem_sram_ok:
     call delay_1s
     # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)
 mem_sdram_ok:
+
+    # ---- KEY[1] enfoncée → auto-test caméra (bypass SD/UART/Flash) ----
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
+    bnez t1, no_autotest       # si KEY[1] relâchée (bit=1) → boot normal
+    j    autotest_camera       # KEY[1] enfoncée → auto-test
+
+no_autotest:
 
     # ---- Tentative SD card (si SW[0]=1) ----
     li   t0, 0x20000010        # REG_SW dans hmi_periph
@@ -536,4 +546,169 @@ test_sdram:
     ret
 test_sdram_err:
     li   a0, 1
+    ret
+
+# ============================================================================
+#  autotest_camera — Auto-test caméra (déclenché par KEY[1] enfoncé au boot)
+#  Boucle: capture image → compte pixels gris > 128 → affiche HEX0-3
+#  jusqu'à relâchement de KEY[1]. Papier noir/blanc devant caméra = test rapide.
+# ============================================================================
+.equ CAM_ENG_BASE,   0x20000720
+.equ CAM_ENG_CTRL,   0x20000720
+.equ CAM_ENG_STATUS, 0x20000724
+.equ CAM_ENG_WIDTH,  0x20000728
+.equ CAM_ENG_HEIGHT, 0x2000072C
+.equ CAM_ENG_BUF0,   0x20000730
+.equ CAM_ENG_BUF1,   0x20000734
+.equ CAM_ENG_TIMER,  0x20000738
+.equ CAM_ENG_FCNT,   0x2000073C
+.equ REG_KEY,        0x2000000C
+.equ CAM_W,          640
+.equ CAM_H,          480
+.equ NOISE_THR,      128
+
+autotest_camera:
+    li   a0, 0xC              # affiche 'C' = Camera test
+    call hex_show
+    call delay_1s
+    la   a0, str_camtest
+    call uart_puts
+
+    # ---- Init moteur caméra ----
+    li   t0, CAM_ENG_WIDTH
+    li   t1, CAM_W
+    sw   t1, 0(t0)
+    li   t0, CAM_ENG_HEIGHT
+    li   t1, CAM_H
+    sw   t1, 0(t0)
+    li   t0, CAM_ENG_BUF0
+    li   t1, SDRAM_BASE
+    sw   t1, 0(t0)
+    # BUF1 = SDRAM_BASE + W*H*2
+    li   t0, CAM_ENG_BUF1
+    li   t1, CAM_W
+    li   t2, CAM_H
+    mul  t1, t1, t2
+    slli t1, t1, 1            # *2 octets
+    li   t2, SDRAM_BASE
+    add  t1, t1, t2
+    sw   t1, 0(t0)
+    li   t0, CAM_ENG_TIMER
+    sw   zero, 0(t0)
+    # CTRL = start | single (bit0 | bit4 = 0x11)
+    li   t0, CAM_ENG_CTRL
+    li   t1, 0x11
+    sw   t1, 0(t0)
+
+autotest_loop:
+    # ---- Vérifier KEY[1] relâchée → sortir ----
+    li   t0, REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 2            # bit1 = KEY[1] (actif bas: 0=enfoncée, 1=relâchée)
+    bnez t1, autotest_done    # KEY[1] relâchée → fin auto-test
+
+    # ---- Déclencher capture (CTRL = start|single|sw_trig = 0x13) ----
+    li   t0, CAM_ENG_CTRL
+    li   t1, 0x13
+    sw   t1, 0(t0)
+
+    # ---- Attendre frame_done (STATUS bit2=done, bit1=busy) ----
+    li   t0, CAM_ENG_STATUS
+    li   t3, 50000000         # timeout ~1s
+autotest_wait:
+    beqz t3, autotest_loop    # timeout → nouvelle capture
+    lw   t1, 0(t0)
+    andi t2, t1, 6            # bits 1-2: busy|done
+    addi t3, t3, -1
+    li   t4, 4                # done=1, busy=0 → 0b100
+    bne  t2, t4, autotest_wait
+
+    # ---- Compter pixels gris > 128 dans BUF0 ----
+    li   t0, SDRAM_BASE       # adresse buffer
+    li   t1, CAM_W
+    li   t2, CAM_H
+    mul  t1, t1, t2           # total pixels
+    srli t1, t1, 1            # mots 32 bits (2 pixels/mot)
+    li   t3, 0                # compteur bruit
+autotest_count:
+    beqz t1, autotest_disp
+    lw   t4, 0(t0)            # mot 32 bits = 2 pixels RGB565
+    # pixel pair = t4[15:0], pixel impair = t4[31:16]
+    # Conversion gray8 simplifiée: Y ≈ (R5*77 + G6*150 + B5*29) >> 8
+    # Mais on approxime: gray ≈ G6 << 2 (canal vert dominant en grayscale)
+    # Pour plus de précision, on fait la vraie formule sur chaque pixel
+    mv   a0, t4
+    slli a0, a0, 16; srli a0, a0, 16       # pixel pair
+    call rgb565_gray
+    li   t5, NOISE_THR
+    bgtu a0, t5, autotest_noise1
+    j    autotest_next1
+autotest_noise1:
+    addi t3, t3, 1
+autotest_next1:
+    srli a0, t4, 16           # pixel impair
+    call rgb565_gray
+    li   t5, NOISE_THR
+    bgtu a0, t5, autotest_noise2
+    j    autotest_next2
+autotest_noise2:
+    addi t3, t3, 1
+autotest_next2:
+    addi t0, t0, 4
+    addi t1, t1, -1
+    j    autotest_count
+
+autotest_disp:
+    # Afficher le compteur sur HEX0-3 (HEX4-7 = 0)
+    li   t0, HEX_BASE
+    slli t3, t3, 16; srli t3, t3, 16
+    sw   t3, 0(t0)
+    j    autotest_loop
+
+autotest_done:
+    # KEY[1] relâchée → retour au boot normal
+    li   a0, 0
+    call hex_show
+    j    no_autotest
+
+# ============================================================================
+#  rgb565_gray(a0 = pixel RGB565) → a0 = gray 8 bits
+#  Y = (77*R8 + 150*G8 + 29*B8) >> 8
+# ============================================================================
+rgb565_gray:
+    # R5 = (a0 >> 11) & 0x1F
+    srli t6, a0, 11
+    andi t6, t6, 0x1F
+    # G6 = (a0 >> 5) & 0x3F
+    srli a1, a0, 5
+    andi a1, a1, 0x3F
+    # B5 = a0 & 0x1F
+    andi a2, a0, 0x1F
+    # R8 = (R5 << 3) | (R5 >> 2)
+    slli t6, t6, 3
+    srli a3, a0, 11
+    andi a3, a3, 0x1F
+    srli a3, a3, 2
+    or   t6, t6, a3
+    # G8 = (G6 << 2) | (G6 >> 4)
+    slli a1, a1, 2
+    srli a3, a0, 5
+    andi a3, a3, 0x3F
+    srli a3, a3, 4
+    or   a1, a1, a3
+    # B8 = (B5 << 3) | (B5 >> 2)
+    slli a2, a2, 3
+    andi a3, a0, 0x1F
+    srli a3, a3, 2
+    or   a2, a2, a3
+    # Y = (77*R8 + 150*G8 + 29*B8) >> 8
+    li   a3, 77
+    mul  t6, t6, a3
+    li   a3, 150
+    mul  a1, a1, a3
+    add  t6, t6, a1
+    li   a3, 29
+    mul  a2, a2, a3
+    add  t6, t6, a2
+    srli a0, t6, 8
     ret
