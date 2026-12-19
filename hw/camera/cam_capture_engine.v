@@ -245,7 +245,7 @@ module cam_capture_engine (
             end else if (reg_sel && !reg_we) begin
                 case (reg_off[5:2])
                     4'h8: reg_rdata <= cam_ctrl;
-                    4'h9: reg_rdata <= {24'h0, state[2:0], ext_trig, buf_idx[0], frame_done_irq, (state != S_IDLE && state != S_ARMED), (state == S_ARMED || state == S_CAPTURE)};
+                    4'h9: reg_rdata <= {frame_cnt[23:0], state[2:0], ext_trig, buf_idx[0], frame_done_irq, (state != S_IDLE && state != S_ARMED), (state == S_ARMED || state == S_CAPTURE)};
                     4'hA: reg_rdata <= cam_width;
                     4'hB: reg_rdata <= cam_height;
                     4'hC: reg_rdata <= cam_buf0;

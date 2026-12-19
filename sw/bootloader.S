@@ -1025,6 +1025,43 @@ autotest_show:
     lw   a2, 0(t0)
     li   a3, 12
     call vga_tag_hex8c
+    # ---- Troisième colonne (col 24) ----
+    li   a0, 0
+    li   a1, '5'
+    li   t0, 0x2000071C
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 1
+    li   a1, '6'
+    li   t0, 0x20000718
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 2
+    li   a1, '7'
+    li   t0, 0x20000700
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 3
+    li   a1, '8'
+    li   t0, 0x20000828
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 4
+    li   a1, '9'
+    li   t0, 0x20000830
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 5
+    li   a1, 'A'
+    li   t0, 0x20000834
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
 
     j    autotest_loop
 
