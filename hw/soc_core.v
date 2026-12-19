@@ -207,7 +207,7 @@ module soc_core (
         .sel_uart(sel_uart), .sel_i2c_master(sel_i2c_m), .sel_i2c_slave(sel_i2c_s),
         .sel_spi_master(sel_spi_m), .sel_spi_slave(sel_spi_s), .sel_dma(sel_dma),
         .sel_timer(sel_timer), .sel_jtag_uart(sel_jtag_uart));
-    assign sel_hmi     = (bus_addr >= 32'h2000_0000 && bus_addr < 32'h2000_0010);
+    assign sel_hmi     = (bus_addr >= 32'h2000_0000 && bus_addr < 32'h2000_0020);
     assign sel_lcd     = (bus_addr >= 32'h2000_0600 && bus_addr < 32'h2000_0610);
     assign sel_usb     = (bus_addr >= 32'h2000_0500 && bus_addr < 32'h2000_0510);
     assign sel_sd      = (bus_addr >= 32'h2000_0200 && bus_addr < 32'h2000_0220);

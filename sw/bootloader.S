@@ -149,6 +149,16 @@ _start:
     la   a2, str_starting       # chaîne
     li   a3, 0x7E0              # vert
     call vga_puts
+
+    # ---- Auto-test caméra prioritaire : SW[2]=1 OU KEY[1] enfoncée ----
+    li   t0, 0x20000010        # REG_SW
+    lw   t1, 0(t0)
+    andi t1, t1, 4             # bit2 = SW[2]
+    bnez t1, autotest_camera
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
+    beqz t1, autotest_camera   # KEY[1] enfoncée → auto-test
     # Test affichage hors auto-test : ligne 2 via vga_puts (connu bon), ligne 3 via vga_tag_hex8
     li   a0, 0
     li   a1, 2
@@ -214,15 +224,7 @@ mem_sram_ok:
     # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)
 mem_sdram_ok:
 
-    # ---- SW[2]=1 ou KEY[1] enfoncée → auto-test caméra (bypass SD/UART/Flash) ----
-    li   t0, 0x20000010        # REG_SW
-    lw   t1, 0(t0)
-    andi t1, t1, 4             # bit2 = SW[2]
-    bnez t1, autotest_camera   # SW[2]=1 → auto-test
-    li   t0, 0x2000000C        # REG_KEY
-    lw   t1, 0(t0)
-    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
-    beqz t1, autotest_camera   # KEY[1] enfoncée (bit=0) → auto-test
+    # (test auto-test déjà fait en début de boot — on arrive ici si non déclenché)
     j    no_autotest
 
 no_autotest:
