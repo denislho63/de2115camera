@@ -152,8 +152,10 @@ UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` 
 - ✅ `call`/`ret` OK (bus_arbiter FSM corrigé, latence BRAM gérée)
 - ✅ **test_sram() OK** — bus_arbiter attend `bus_ready`, sram_interface latch+gel VGA
 - ✅ **test_sdram() OK** — vrai ALTPLL (100MHz + DRAM_CLK -3ns), CDC par toggle, `bus_ready` connecté à `sdram_ready`
-- ✅ **Séquence boot OK** : `1` → tests → `3` (UART) si SW[0]=0, ou `2` (SD) si SW[0]=1
+- ✅ **Séquence boot OK** : `1` → tests → `3` (UART) si SW[0]=0 → timeout 2s → `4` (flash) → `5` (jump)
+- ✅ **Délais calibrés** : `delay_1s` = 4,17M iter × 12 cycles ≈ 1s à 50 MHz (bus_arbiter = 4 cycles/instr)
 - ✅ Détection absence carte SD : SW[0]=0 → saute SD, va direct en UART
+- ✅ Fallback flash : timeout UART 2s → cherche marqueur @ 0x6000_0000 → copie SDRAM → jump
 - ⬜ Boot UART end-to-end (envoi marqueur + 64 Ko → SDRAM → jump `5`)
 - ⬜ Boot SD end-to-end (avec carte SD insérée)
 
