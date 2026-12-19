@@ -958,4 +958,7 @@ set_global_assignment -name VERILOG_FILE camera/ccd_capture.v
 set_global_assignment -name VERILOG_FILE camera/raw2rgb.v
 set_global_assignment -name VERILOG_FILE camera/d5m_i2c_config.v
 
-set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Topset
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_DAT[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_CMD
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_DAT[3]

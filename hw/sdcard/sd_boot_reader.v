@@ -117,8 +117,9 @@ module sd_boot_reader (
                     end else begin
                         bit_cnt <= 0;
                         // R1 = 8 premiers bits reçus (shift_in[15:8] après 16 bits)
-                        // Si R1 == 0xFF → pas de carte SD (MISO pull-up)
-                        if (shift_in[15:8] == 8'hFF) begin
+                        // Bit 7 de R1 est toujours 0 pour une réponse valide.
+                        // Si bit 7 = 1 → pas de carte (MISO pull-up 0xFF) ou ligne morte
+                        if (shift_in[15]) begin
                             stat[2] <= 1;  // error : pas de carte
                             state <= S_DONE;
                         end else begin
