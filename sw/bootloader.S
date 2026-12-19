@@ -95,9 +95,13 @@ mem_bram_ok:
 mem_sram_ok:
 
     # ---- Test mémoire SDRAM (0x1000_0000) ----
-    call test_sdram             # a0 = 0 si OK, 1 si erreur
+    call test_sdram             # a0 = 0 si OK, 1 si erreur, t2 = valeur lue
     beqz a0, mem_sdram_ok
-    li   a0, 0xD              # Erreur SDRAM → affiche 'D'
+    # Erreur SDRAM : afficher la valeur lue (t2) sur HEX0-3 au lieu de 'D'
+    li   t6, HEX_BASE
+    sw   t2, 0(t6)              # HEX0-3 = valeur lue, HEX4-7 = 0
+    call delay_1s
+    li   a0, 0xD              # Puis afficher 'D'
     call hex_show
     call delay_1s
     # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)

@@ -1,15 +1,17 @@
 // ============================================================================
-//  sdram_bus_if.v — Interface entre le bus système (50 MHz) et le contrôleur
-//  SDRAM (100 MHz). CDC robuste par niveaux (pas de pulses) :
-//    - req : niveau, maintenu tant que bus_req=1, synchronisé 2FF vers 100MHz
-//    - ready : niveau maintenu côté 100MHz jusqu'à la prochaine requête,
-//      synchronisé 2FF vers 50MHz → garanti capturé
-//    - rdata : stable côté 100MHz, synchronisé 2FF vers 50MHz
+//  sdram_bus_if.v — Interface bus système (50 MHz) ↔ contrôleur SDRAM (100 MHz)
+//
+//  CDC par TOGGLE (robuste, pas de pulse manqué ni de ready stale) :
+//    - req_toggle bascule à chaque nouvelle requête côté 50 MHz
+//    - côté 100 MHz, détection de front sur req_toggle → traite la requête
+//    - ack_toggle bascule quand le contrôleur a terminé (sdram_ready=1)
+//    - côté 50 MHz, détection de front sur ack_toggle → ready=1 (1 cycle)
+//    - rdata stable côté 100 MHz, synchronisé 2FF vers 50 MHz
 // ============================================================================
 `default_nettype none
 
 module sdram_bus_if (
-    input  wire        clk_sys,       // 50 MHz (bus système)
+    input  wire        clk_sys,       // 50 MHz
     input  wire        rstn,
 
     // Côté bus système
@@ -21,87 +23,119 @@ module sdram_bus_if (
     output wire [31:0] rdata,
 
     // Côté contrôleur SDRAM (100 MHz)
-    input  wire        sdram_clk,     // 100 MHz
-    output wire        sdram_req,
+    input  wire        sdram_clk,
+    output wire        sdram_req,     // pulse 1 cycle à 100 MHz
     output wire [31:0] sdram_addr,
     output wire [31:0] sdram_wdata,
     output wire [3:0]  sdram_wstrb,
-    input  wire        sdram_ready,
+    input  wire        sdram_ready,   // niveau à 100 MHz
     input  wire [31:0] sdram_rdata
 );
 
-    // ---- clk_sys → sdram_clk : req/addr/wdata en niveau, 2FF ----
-    reg req_sync1, req_sync2;
+    // ================================================================
+    //  100 MHz → 50 MHz : ack_toggle + rdata (déclaré en premier, utilisé avant)
+    // ================================================================
+    reg ack_toggle_100;
+    reg sdram_ready_prev;
+    always @(posedge sdram_clk or negedge rstn) begin
+        if (!rstn) begin
+            ack_toggle_100 <= 0;
+            sdram_ready_prev <= 0;
+        end else begin
+            sdram_ready_prev <= sdram_ready;
+            if (sdram_ready && !sdram_ready_prev)
+                ack_toggle_100 <= ~ack_toggle_100;
+        end
+    end
+
+    reg [2:0] ack_toggle_sync;
+    reg ack_toggle_prev;
+    always @(posedge clk_sys or negedge rstn) begin
+        if (!rstn) begin
+            ack_toggle_sync <= 0;
+            ack_toggle_prev <= 0;
+        end else begin
+            ack_toggle_sync <= {ack_toggle_sync[1:0], ack_toggle_100};
+            ack_toggle_prev <= ack_toggle_sync[2];
+        end
+    end
+
+    // ready = pulse 1 cycle quand ack_toggle change côté 50 MHz
+    wire ack_edge = ack_toggle_sync[2] ^ ack_toggle_prev;
+    assign ready = ack_edge;
+
+    // rdata : 2FF depuis 100 MHz
+    reg [31:0] rdata_sync1, rdata_sync2;
+    always @(posedge clk_sys or negedge rstn) begin
+        if (!rstn) begin
+            rdata_sync1 <= 0; rdata_sync2 <= 0;
+        end else begin
+            rdata_sync1 <= sdram_rdata;
+            rdata_sync2 <= rdata_sync1;
+        end
+    end
+    assign rdata = rdata_sync2;
+
+    // ================================================================
+    //  50 MHz → 100 MHz : req par toggle
+    // ================================================================
+    reg req_toggle_50;
+    reg req_active_50;
+    reg req_prev_50;
+    reg [31:0] addr_50, wdata_50;
+    reg [3:0]  wstrb_50;
+
+    always @(posedge clk_sys or negedge rstn) begin
+        if (!rstn) begin
+            req_toggle_50 <= 0;
+            req_active_50 <= 0;
+            req_prev_50   <= 0;
+            addr_50  <= 0; wdata_50 <= 0; wstrb_50 <= 0;
+        end else begin
+            req_prev_50 <= req;
+            // Nouvelle requête : front montant de req et pas déjà actif
+            if (req && !req_prev_50 && !req_active_50) begin
+                req_toggle_50 <= ~req_toggle_50;
+                req_active_50 <= 1;
+                addr_50  <= addr;
+                wdata_50 <= wdata;
+                wstrb_50 <= wstrb;
+            end
+            // Requête terminée (ack reçu) : libère
+            if (ack_edge) req_active_50 <= 0;
+        end
+    end
+
+    // 3FF synchronizer pour req_toggle (50 → 100 MHz)
+    reg [2:0] req_toggle_sync;
+    always @(posedge sdram_clk or negedge rstn) begin
+        if (!rstn) req_toggle_sync <= 0;
+        else req_toggle_sync <= {req_toggle_sync[1:0], req_toggle_50};
+    end
+
+    // Détection de front sur req_toggle côté 100 MHz → pulse 1 cycle
+    assign sdram_req = req_toggle_sync[2] ^ req_toggle_sync[1];
+
+    // Latch des données côté 100 MHz (2FF depuis les registres 50 MHz)
     reg [31:0] addr_sync1, addr_sync2;
     reg [31:0] wdata_sync1, wdata_sync2;
     reg [3:0]  wstrb_sync1, wstrb_sync2;
 
     always @(posedge sdram_clk or negedge rstn) begin
         if (!rstn) begin
-            req_sync1 <= 0; req_sync2 <= 0;
-            addr_sync1 <= 0; addr_sync2 <= 0;
-            wdata_sync1 <= 0; wdata_sync2 <= 0;
-            wstrb_sync1 <= 0; wstrb_sync2 <= 0;
+            addr_sync1<=0; addr_sync2<=0;
+            wdata_sync1<=0; wdata_sync2<=0;
+            wstrb_sync1<=0; wstrb_sync2<=0;
         end else begin
-            req_sync1   <= req;       req_sync2  <= req_sync1;
-            addr_sync1  <= addr;      addr_sync2 <= addr_sync1;
-            wdata_sync1 <= wdata;     wdata_sync2<= wdata_sync1;
-            wstrb_sync1 <= wstrb;    wstrb_sync2<= wstrb_sync1;
+            addr_sync1  <= addr_50;   addr_sync2  <= addr_sync1;
+            wdata_sync1 <= wdata_50;  wdata_sync2 <= wdata_sync1;
+            wstrb_sync1 <= wstrb_50;  wstrb_sync2 <= wstrb_sync1;
         end
     end
 
-    // req_pulse : front montant de req_sync2 (1 cycle à 100 MHz)
-    reg req_prev;
-    wire req_pulse = req_sync2 & ~req_prev;
-    always @(posedge sdram_clk or negedge rstn) begin
-        if (!rstn) req_prev <= 0;
-        else req_prev <= req_sync2;
-    end
-
-    assign sdram_req   = req_pulse;
     assign sdram_addr  = {5'b0, addr_sync2[26:0]};
     assign sdram_wdata = wdata_sync2;
     assign sdram_wstrb = wstrb_sync2;
-
-    // ---- sdram_clk → clk_sys : ready en NIVEAU (maintenu jusqu'à prochaine req) ----
-    // Côté 100 MHz : ready_100 = 1 quand le contrôleur a terminé, reste à 1
-    // jusqu'à la prochaine requête (req_pulse)
-    reg ready_100;
-    always @(posedge sdram_clk or negedge rstn) begin
-        if (!rstn) ready_100 <= 0;
-        else if (sdram_ready) ready_100 <= 1;
-        else if (req_pulse)  ready_100 <= 0;
-    end
-
-    // 2FF vers 50 MHz : ready_100 est un niveau → capturé fiablement.
-    // Sur front montant de req (nouvelle transaction), on clear ready
-    // pour éviter que le arbiter ne voie un ready stale de la transaction précédente.
-    reg ready_sync1, ready_sync2;
-    reg [31:0] rdata_sync1, rdata_sync2;
-    reg req_prev_sys;
-
-    always @(posedge clk_sys or negedge rstn) begin
-        if (!rstn) begin
-            ready_sync1 <= 0; ready_sync2 <= 0;
-            rdata_sync1 <= 0; rdata_sync2 <= 0;
-            req_prev_sys <= 0;
-        end else begin
-            if (req && !req_prev_sys) begin
-                // Nouvelle requête : clear ready immédiatement
-                ready_sync1 <= 0;
-                ready_sync2 <= 0;
-            end else begin
-                ready_sync1 <= ready_100;
-                ready_sync2 <= ready_sync1;
-            end
-            rdata_sync1 <= sdram_rdata;
-            rdata_sync2 <= rdata_sync1;
-            req_prev_sys <= req;
-        end
-    end
-
-    assign ready = ready_sync2;
-    assign rdata = rdata_sync2;
 
 endmodule
 `default_nettype wire
