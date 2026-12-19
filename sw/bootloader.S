@@ -277,10 +277,15 @@ sd_init_wait:
     beqz t1, sd_init_fail
     li   t5, SD_STAT
     lw   t2, 0(t5)
-    andi t2, t2, 1
-    beqz t2, sd_init_ok
+    andi t2, t2, 1          # bit0 = busy
+    beqz t2, sd_init_check_err   # plus busy → vérifier erreur
     addi t1, t1, -1
     j    sd_init_wait
+sd_init_check_err:
+    li   t5, SD_STAT
+    lw   t2, 0(t5)
+    andi t2, t2, 4          # bit2 = error (pas de carte)
+    bnez t2, sd_init_fail
 sd_init_ok:
     li   a0, 1
     ret

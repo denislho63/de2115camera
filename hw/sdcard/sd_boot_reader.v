@@ -89,6 +89,7 @@ module sd_boot_reader (
                     if (ctrl[0]) begin  // start_read
                         stat[0] <= 1;   // busy
                         stat[1] <= 0;   // not done
+                        stat[2] <= 0;   // clear error
                         byte_cnt <= 0;
                         // CMD17 : READ_SINGLE_BLOCK
                         // cmd = 0x51, arg = addr*512 (byte address) ou addr (LBA selon SDHC)
@@ -115,7 +116,14 @@ module sd_boot_reader (
                         bit_cnt <= bit_cnt + 1;
                     end else begin
                         bit_cnt <= 0;
-                        state <= S_DATA;
+                        // R1 = 8 premiers bits reçus (shift_in[15:8] après 16 bits)
+                        // Si R1 == 0xFF → pas de carte SD (MISO pull-up)
+                        if (shift_in[15:8] == 8'hFF) begin
+                            stat[2] <= 1;  // error : pas de carte
+                            state <= S_DONE;
+                        end else begin
+                            state <= S_DATA;
+                        end
                     end
                 end
 
