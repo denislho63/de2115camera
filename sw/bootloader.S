@@ -660,9 +660,18 @@ test_sdram_err:
     li   a0, 1
     ret
 
-# ---- vga_tag_hex8(a0=line, a1=tag, a2=value) — affiche "X=vvvvvvvv" via vga_puts ----
-# Construit la chaîne dans un buffer sur la stack, puis un seul vga_puts (chemin fiable).
+# ---- vga_tag_hex8(a0=line, a1=tag, a2=value) — col 0 ----
 vga_tag_hex8:
+    addi sp, sp, -8
+    sw   ra, 0(sp)
+    li   a3, 0                # col 0
+    call vga_tag_hex8c
+    lw   ra, 0(sp)
+    addi sp, sp, 8
+    ret
+
+# ---- vga_tag_hex8c(a0=line, a1=tag, a2=value, a3=col) — affiche "X=vvvvvvvv" via vga_puts ----
+vga_tag_hex8c:
     addi sp, sp, -24
     sw   ra, 0(sp)
     sw   s0, 4(sp)
@@ -691,11 +700,15 @@ vga_th_store:
     sb   t5, 0(t6)           # buf[2..9], MSB en premier
     bnez t2, vga_th_loop
     sb   zero, 10(t0)        # NUL
-    # vga_puts(a0=col=0, a1=line, a2=buf, a3=blanc)
+    # vga_puts(a0=col, a1=line, a2=buf, a3=blanc) — col vient de a3 sauvé? non : a3=col en entrée, mais a3 a été écrasé?
+    # a3 (col) est conservé : on ne l'a pas modifié depuis l'entrée. Mais sb/li utilisent t regs, a3 intact.
     mv   a2, t0
     mv   a1, s0
-    li   a0, 0
-    li   a3, 0xFFFF
+    # a0 = col (a3 en entrée) → on doit déplacer : sauver col dans s1? frame pleine. Utilisons t0? non, buf.
+    # Solution : col passé dans a3, on le remet dans a0 ici (a3 sera écrasé par la couleur après)
+    mv   t1, a3              # col
+    li   a3, 0xFFFF          # blanc
+    mv   a0, t1
     call vga_puts
     lw   ra, 0(sp)
     lw   s0, 4(sp)
@@ -926,6 +939,7 @@ autotest_show:
     li   t0, HEX_BASE
     sw   t5, 0(t0)
 
+    # ---- Colonne gauche (col 0) ----
     li   a0, 0
     li   a1, 'C'
     mv   a2, s4
@@ -935,39 +949,82 @@ autotest_show:
     li   t0, CAM_ENG_FCNT
     lw   a2, 0(t0)
     call vga_tag_hex8
-    # L2..L5 : mots SDRAM bruts du buffer image (0x10000000, +4, +0x1000, +0x8000)
     li   a0, 2
-    li   a1, '0'
-    li   t0, SDRAM_BASE
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    li   a0, 3
-    li   a1, '1'
-    li   t0, SDRAM_BASE
-    lw   a2, 4(t0)
-    call vga_tag_hex8
-    li   a0, 4
-    li   a1, '2'
-    li   t0, SDRAM_BASE
-    addi t0, t0, 0x400
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    li   a0, 5
     li   a1, 'n'
     li   t0, 0x20000730
     lw   a2, 0(t0)
     call vga_tag_hex8
-    li   a0, 6
+    li   a0, 3
+    li   a1, 'K'
+    li   t0, 0x20000728
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 4
+    li   a1, 'V'
+    li   t0, 0x2000072C
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 5
     li   a1, 'S'
     li   t0, CAM_ENG_STATUS
     lw   a2, 0(t0)
     call vga_tag_hex8
-    # L8: 4= total pix_pulse vus par le moteur (0x20000838)
+    li   a0, 6
+    li   a1, '0'
+    li   t0, SDRAM_BASE
+    lw   a2, 0(t0)
+    call vga_tag_hex8
     li   a0, 8
     li   a1, '4'
     li   t0, 0x20000838
     lw   a2, 0(t0)
     call vga_tag_hex8
+    # ---- Colonne droite (col 12) ----
+    li   a0, 0
+    li   a1, 'P'
+    li   t0, 0x20000720
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 1
+    li   a1, 'p'
+    li   t0, 0x20000724
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 2
+    li   a1, '1'
+    li   t0, SDRAM_BASE
+    lw   a2, 4(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 3
+    li   a1, '2'
+    li   t0, SDRAM_BASE
+    addi t0, t0, 0x400
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 4
+    li   a1, '3'
+    li   t0, SDRAM_BASE
+    li   t1, 0x8000
+    add  t0, t0, t1
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 5
+    li   a1, 'r'
+    li   t0, CAM_ENG_CTRL
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 6
+    li   a1, 'i'
+    li   t0, 0x2000074C
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
 
     j    autotest_loop
 
