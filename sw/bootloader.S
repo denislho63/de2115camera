@@ -619,18 +619,20 @@ test_sdram_err:
 
 # ---- vga_tag_hex8(a0=line, a1=tag, a2=value) — affiche "X=vvvvvvvv" (tag vert, valeur blanche) ----
 vga_tag_hex8:
-    addi sp, sp, -16
+    addi sp, sp, -24
     sw   ra, 0(sp)
     sw   s0, 4(sp)
     sw   s1, 8(sp)
+    sw   s2, 12(sp)
     mv   s0, a0              # line
     mv   s1, a2              # value
+    mv   s2, a1              # tag
     mv   a0, s0
     li   a1, 0x7E0           # vert
     call vga_clear_line      # vga_clear_line(a0=line, a1=color)
     li   a0, 0
     mv   a1, s0
-    # a2 = tag (conservé)
+    mv   a2, s2              # tag
     li   a3, 0x7E0
     call vga_putchar         # col 0 = tag
     li   a0, 1
@@ -646,7 +648,8 @@ vga_tag_hex8:
     lw   ra, 0(sp)
     lw   s0, 4(sp)
     lw   s1, 8(sp)
-    addi sp, sp, 16
+    lw   s2, 12(sp)
+    addi sp, sp, 24
     ret
 
 # ============================================================================
