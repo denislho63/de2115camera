@@ -2,11 +2,11 @@
 //  sdram_controller.v — Contrôleur SDRAM (accès read/write) pour DE2-115
 //
 //  S'appuie sur sdram_init.v pour l'initialisation et le refresh.
-//  Quand init_done=1 et pas de refresh en cours, gère les accès :
-//    ACTIVATE → READ/WRITE (auto-precharge) → retour IDLE
+//  req_pending : latch la requête reçue même si refresh_busy=1.
+//  ready : niveau maintenu à 1 jusqu'à la prochaine requête (CDC fiable).
 //
-//  Interface bus système (100 MHz) :
-//    req / addr[31:0] / wdata / wstrb / ready / rdata
+//  Interface bus (100 MHz) :
+//    req (pulse) / addr[31:0] / wdata / wstrb / ready (level) / rdata
 // ============================================================================
 `default_nettype none
 
@@ -19,11 +19,11 @@ module sdram_controller #(
     input  wire        rstn,
 
     // Interface bus
-    input  wire        req,
+    input  wire        req,           // pulse 1 cycle
     input  wire [31:0] addr,
     input  wire [31:0] wdata,
     input  wire [3:0]  wstrb,
-    output reg         ready,
+    output reg         ready,         // niveau : 1 quand terminé, reste à 1 jusqu'à req suivant
     output reg  [31:0] rdata,
 
     // Ports SDRAM physiques
@@ -68,15 +68,21 @@ module sdram_controller #(
     reg [3:0]  state;
     reg [31:0] timer;
 
-    wire [12:0] row_addr = addr[24:12];
-    wire [1:0]  bank_sel = addr[26:25];
-    wire [8:0]  col_addr = addr[11:3];
+    // Latch de requête : posée sur req, consommée quand l'accès est terminé
+    reg        req_pending;
+    reg [31:0] addr_lat;
+    reg [31:0] wdata_lat;
+    reg [3:0]  wstrb_lat;
+
+    wire [12:0] row_addr = addr_lat[24:12];
+    wire [1:0]  bank_sel = addr_lat[26:25];
+    wire [8:0]  col_addr = addr_lat[11:3];
 
     reg [31:0] dq_out;
     reg        dq_oe;
     assign DRAM_DQ = dq_oe ? dq_out : 32'hZZZZ_ZZZZ;
 
-    // Mux : init a la priorité sur les signaux de commande DRAM
+    // Accès actif quand init terminée et pas de refresh en cours
     wire access_active = init_done && !refresh_busy;
 
     always @(posedge clk or negedge rstn) begin
@@ -85,12 +91,20 @@ module sdram_controller #(
             timer <= 0;
             ready <= 0;
             rdata <= 0;
+            req_pending <= 0;
+            addr_lat <= 0; wdata_lat <= 0; wstrb_lat <= 0;
             dq_out <= 0; dq_oe <= 0;
             DRAM_ADDR <= 0; DRAM_BA <= 0;
             DRAM_CAS_N <= 1; DRAM_RAS_N <= 1; DRAM_WE_N <= 1;
             DRAM_CS_N <= 1; DRAM_CKE <= 0; DRAM_DQM <= 4'hF;
         end else begin
-            ready <= 0;
+            // Latch la requête (même pendant refresh)
+            if (req && !req_pending && state == S_IDLE) begin
+                req_pending <= 1;
+                addr_lat    <= addr;
+                wdata_lat   <= wdata;
+                wstrb_lat   <= wstrb;
+            end
 
             // Par défaut, les signaux de commande viennent de l'init
             if (init_cmd_valid) begin
@@ -108,7 +122,7 @@ module sdram_controller #(
                     S_IDLE: begin
                         DRAM_CS_N <= 1; DRAM_RAS_N <= 1; DRAM_CAS_N <= 1; DRAM_WE_N <= 1;
                         dq_oe <= 0; DRAM_DQM <= 4'hF;
-                        if (req) begin
+                        if (req_pending) begin
                             state <= S_ACTIVATE;
                             timer <= 0;
                             // ACTIVATE
@@ -125,13 +139,13 @@ module sdram_controller #(
                         DRAM_CS_N <= 1; DRAM_RAS_N <= 1;
                         if (timer >= T_RCD_CYCLES - 1) begin
                             timer <= 0;
-                            if (wstrb != 0) begin
+                            if (wstrb_lat != 0) begin
                                 state <= S_WRITE;
                                 DRAM_CS_N  <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 0;
                                 DRAM_ADDR  <= {1'b1, 3'b0, col_addr}; // A10=1 auto-precharge
                                 DRAM_BA    <= bank_sel;
-                                DRAM_DQM   <= ~wstrb;
-                                dq_out     <= wdata;
+                                DRAM_DQM   <= ~wstrb_lat;
+                                dq_out     <= wdata_lat;
                                 dq_oe      <= 1;
                             end else begin
                                 state <= S_READ;
@@ -140,24 +154,6 @@ module sdram_controller #(
                                 DRAM_BA    <= bank_sel;
                                 DRAM_DQM   <= 4'h0;
                                 dq_oe      <= 0;
-                            end
-                        end else timer <= timer + 1;
-                    end
-
-                    S_TRCD: begin
-                        DRAM_CS_N <= 1;
-                        if (timer >= T_RCD_CYCLES - 1) begin
-                            timer <= 0;
-                            if (wstrb != 0) begin
-                                state <= S_WRITE;
-                                DRAM_CS_N <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 0;
-                                DRAM_ADDR <= {1'b1, 3'b0, col_addr}; DRAM_BA <= bank_sel;
-                                DRAM_DQM <= ~wstrb; dq_out <= wdata; dq_oe <= 1;
-                            end else begin
-                                state <= S_READ;
-                                DRAM_CS_N <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 1;
-                                DRAM_ADDR <= {1'b1, 3'b0, col_addr}; DRAM_BA <= bank_sel;
-                                DRAM_DQM <= 4'h0; dq_oe <= 0;
                             end
                         end else timer <= timer + 1;
                     end
@@ -172,7 +168,8 @@ module sdram_controller #(
                     S_READ_WAIT: begin
                         if (timer >= CAS_LATENCY - 1) begin
                             rdata <= DRAM_DQ;
-                            ready <= 1;
+                            ready <= 1;          // niveau, reste à 1 jusqu'à la prochaine req
+                            req_pending <= 0;
                             state <= S_IDLE;
                             DRAM_DQM <= 4'hF;
                         end else timer <= timer + 1;
@@ -181,13 +178,17 @@ module sdram_controller #(
                     S_WRITE: begin
                         DRAM_CS_N <= 1; DRAM_RAS_N <= 1; DRAM_CAS_N <= 1; DRAM_WE_N <= 1;
                         dq_oe <= 0; DRAM_DQM <= 4'hF;
-                        ready <= 1;
+                        ready <= 1;              // niveau
+                        req_pending <= 0;
                         state <= S_IDLE;
                     end
 
                     default: state <= S_IDLE;
                 endcase
             end
+
+            // Efface ready quand une nouvelle requête est latchée
+            if (req && !req_pending && state == S_IDLE) ready <= 0;
         end
     end
 
