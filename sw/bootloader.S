@@ -108,12 +108,16 @@ mem_sram_ok:
     # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)
 mem_sdram_ok:
 
-    # ---- SW[1] activé → auto-test caméra (bypass SD/UART/Flash) ----
+    # ---- SW[2]=1 ou KEY[1] enfoncée → auto-test caméra (bypass SD/UART/Flash) ----
     li   t0, 0x20000010        # REG_SW
     lw   t1, 0(t0)
-    andi t1, t1, 2             # bit1 = SW[1]
-    beqz t1, no_autotest       # si SW[1]=0 → boot normal
-    j    autotest_camera       # SW[1]=1 → auto-test
+    andi t1, t1, 4             # bit2 = SW[2]
+    bnez t1, autotest_camera   # SW[2]=1 → auto-test
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
+    beqz t1, autotest_camera   # KEY[1] enfoncée (bit=0) → auto-test
+    j    no_autotest
 
 no_autotest:
 
@@ -655,11 +659,17 @@ autotest_i2c_done:
     sw   t1, 0(t0)
 
 autotest_loop:
-    # ---- Vérifier SW[1] désactivé → sortir ----
+    # ---- Vérifier sortie auto-test : SW[2]=0 ET KEY[1] relâchée ----
     li   t0, 0x20000010        # REG_SW
     lw   t1, 0(t0)
-    andi t1, t1, 2             # bit1 = SW[1]
-    beqz t1, autotest_done     # SW[1]=0 → fin auto-test
+    andi t1, t1, 4             # bit2 = SW[2]
+    bnez t1, autotest_stay     # SW[2]=1 → rester
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
+    beqz t1, autotest_stay     # KEY[1] enfoncée → rester
+    j    autotest_done         # les deux relâchés → fin
+autotest_stay:
 
     # ---- Déclencher capture : d'abord désarme (0x10), puis arme+trigger (0x13) ----
     li   t0, CAM_ENG_CTRL
