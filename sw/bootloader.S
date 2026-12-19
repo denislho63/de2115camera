@@ -809,68 +809,31 @@ autotest_next:
     j    autotest_count
 
 autotest_disp:
-    # t3 = compteur de pixels bruit (résultat de la boucle de comptage)
-    # HEX = {fcnt[15:0] en HEX4-7, count[15:0] en HEX0-3}
-    li   t0, CAM_ENG_FCNT
-    lw   t5, 0(t0)
-    slli t5, t5, 16
-    li   t6, 0xFFFF
-    and   t6, t3, t6
-    or   t5, t5, t6
-    li   t0, HEX_BASE
-    sw   t5, 0(t0)
-
-    # L0: C= count pixels gris>128 | L1: F= frame counter
-    li   a0, 0
-    li   a1, 'C'
-    mv   a2, t3
-    call vga_tag_hex8
-    li   a0, 1
-    li   a1, 'F'
-    li   t0, CAM_ENG_FCNT
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    # L2: P= pix_count (0x20000720) | L3: p= first_pixel (0x20000724)
-    li   a0, 2
-    li   a1, 'P'
-    li   t0, 0x20000720
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    li   a0, 3
-    li   a1, 'p'
-    li   t0, 0x20000724
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    # L4: K= pixclk_cnt (0x20000728) | L5: V= fval_cnt (0x2000072C)
-    li   a0, 4
-    li   a1, 'K'
-    li   t0, 0x20000728
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    li   a0, 5
-    li   a1, 'V'
-    li   t0, 0x2000072C
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-    # L6: S= status moteur caméra (0x20000804)
-    li   a0, 6
-    li   a1, 'S'
-    li   t0, CAM_ENG_STATUS
-    lw   a2, 0(t0)
-    call vga_tag_hex8
-
+    mv   s4, t3              # sauvegarde du count (la copie clobbera t3)
     # ---- Copier le buffer SDRAM → SRAM (frame buffer VGA) ----
     # SDRAM: 1 pixel RGB565 par mot 32 bits (bits[15:0])
-    # SRAM VGA: 2 pixels RGB565 par mot 32 bits (frame buffer 16 bits/mot)
+    # SRAM VGA: 2 pixels RGB565 par mot 32 bits
     # → lit 2 mots SDRAM, écrit 1 mot SRAM = {pix1, pix0}
-    li   t0, SDRAM_BASE       # src SDRAM (BUF0)
-    li   t1, 0x50000000       # dst SRAM (VGA frame buffer)
+    # Zone texte réservée : on saute les 64 premières lignes (8 lignes texte x 8 px)
+    # dst = 0x50000000 + 64*640*2 octets, src = SDRAM_BASE + 64*640*4 octets
+    li   t0, SDRAM_BASE
+    li   t1, CAM_W
+    li   t2, 64
+    mul  t1, t1, t2
+    slli t1, t1, 2            # src offset octets = 64*640*4
+    add  t0, t0, t1
+    li   t1, 0x50000000
+    li   t3, CAM_W
+    li   t4, 64
+    mul  t3, t3, t4
+    slli t3, t3, 1            # dst offset octets = 64*640*2
+    add  t1, t1, t3
     li   t2, CAM_W
-    li   t3, CAM_H
+    li   t3, CAM_H - 64
     mul  t2, t2, t3
     srli t2, t2, 1            # nombre de mots SRAM (2 pixels par mot)
 autotest_copy:
-    beqz t2, autotest_loop
+    beqz t2, autotest_show
     lw   t3, 0(t0)            # pixel 0 (bits[15:0])
     slli t3, t3, 16; srli t3, t3, 16
     lw   t4, 4(t0)            # pixel 1 (bits[15:0])
@@ -882,6 +845,54 @@ autotest_copy:
     addi t1, t1, 4            # 1 mot SRAM écrit
     addi t2, t2, -1
     j    autotest_copy
+
+autotest_show:
+    # t3 n'est plus le count ici → count a été sauvé dans s4? non : on resauvegarde.
+    # Affichage des 7 lignes de validation PAR-DESSUS l'image (lignes 0-6 = 56 px < 64 px)
+    # HEX = {fcnt[15:0] en HEX4-7, count[15:0] en HEX0-3}
+    li   t0, CAM_ENG_FCNT
+    lw   t5, 0(t0)
+    slli t5, t5, 16
+    li   t6, 0xFFFF
+    and   t6, s4, t6          # s4 = count (sauvé avant la copie)
+    or   t5, t5, t6
+    li   t0, HEX_BASE
+    sw   t5, 0(t0)
+
+    li   a0, 0
+    li   a1, 'C'
+    mv   a2, s4
+    call vga_tag_hex8
+    li   a0, 1
+    li   a1, 'F'
+    li   t0, CAM_ENG_FCNT
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 2
+    li   a1, 'P'
+    li   t0, 0x20000720
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 3
+    li   a1, 'p'
+    li   t0, 0x20000724
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 4
+    li   a1, 'K'
+    li   t0, 0x20000728
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 5
+    li   a1, 'V'
+    li   t0, 0x2000072C
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 6
+    li   a1, 'S'
+    li   t0, CAM_ENG_STATUS
+    lw   a2, 0(t0)
+    call vga_tag_hex8
 
     j    autotest_loop
 
