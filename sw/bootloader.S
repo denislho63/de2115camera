@@ -155,6 +155,17 @@ _start:
     li   a1, 'T'
     li   a2, 0x12345678
     call vga_tag_hex8
+    # ligne 4 : putchar seul ("A=")
+    li   a0, 0; li   a1, 4; li   a2, 'A'; li   a3, 0xFFFF
+    call vga_putchar
+    li   a0, 1; li   a1, 4; li   a2, '='; li   a3, 0xFFFF
+    call vga_putchar
+    # ligne 5 : puthex8 seul
+    li   a0, 0; li   a1, 5; li   a2, 0x12345678; li   a3, 0x7E0
+    call vga_puthex8
+    # ligne 6 : clear_line en rouge (barre rouge si OK)
+    li   a0, 6; li   a1, 0xF800
+    call vga_clear_line
     # NE PAS restaurer hex_show(1) — on veut voir la valeur SRAM lue sur HEX
     call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
