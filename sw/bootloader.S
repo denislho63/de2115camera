@@ -875,22 +875,22 @@ autotest_disp:
     # SDRAM: 1 pixel RGB565 par mot 32 bits (bits[15:0])
     # SRAM VGA: 2 pixels RGB565 par mot 32 bits
     # → lit 2 mots SDRAM, écrit 1 mot SRAM = {pix1, pix0}
-    # Zone texte réservée : on saute les 64 premières lignes (8 lignes texte x 8 px)
-    # dst = 0x50000000 + 64*640*2 octets, src = SDRAM_BASE + 64*640*4 octets
+    # Zone texte réservée : on saute les 72 premières lignes (9 lignes texte x 8 px)
+    # dst = 0x50000000 + 72*640*2 octets, src = SDRAM_BASE + 72*640*4 octets
     li   t0, SDRAM_BASE
     li   t1, CAM_W
-    li   t2, 64
+    li   t2, 72
     mul  t1, t1, t2
     slli t1, t1, 2            # src offset octets = 64*640*4
     add  t0, t0, t1
     li   t1, 0x50000000
     li   t3, CAM_W
-    li   t4, 64
+    li   t4, 72
     mul  t3, t3, t4
     slli t3, t3, 1            # dst offset octets = 64*640*2
     add  t1, t1, t3
     li   t2, CAM_W
-    li   t3, CAM_H - 64
+    li   t3, CAM_H - 72
     mul  t2, t2, t3
     srli t2, t2, 1            # nombre de mots SRAM (2 pixels par mot)
 autotest_copy:
@@ -958,6 +958,12 @@ autotest_show:
     li   a0, 6
     li   a1, 'S'
     li   t0, CAM_ENG_STATUS
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    # L8: r= readback CAM_ENG_CTRL (vérifie que l'écriture a atterri)
+    li   a0, 8
+    li   a1, 'r'
+    li   t0, CAM_ENG_CTRL
     lw   a2, 0(t0)
     call vga_tag_hex8
 
