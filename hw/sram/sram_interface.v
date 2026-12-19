@@ -26,7 +26,8 @@ module sram_interface (
     reg [18:0] addr_sync1, addr_sync2;
     reg [15:0] wdata_sync1, wdata_sync2;
     reg        we_sync1, we_sync2;
-    wire req_pulse_vga = req_sync[2] & ~req_sync[1];
+    // bit0 = échantillon le plus récent : front montant = req_sync[0] & ~req_sync[1]
+    wire req_pulse_vga = req_sync[0] & ~req_sync[1];
 
     always @(posedge clk_vga or negedge rstn) begin
         if (!rstn) begin
@@ -44,7 +45,7 @@ module sram_interface (
 
     // ---- CDC clk_vga → clk_sys : ack + rdata ----
     reg ack_vga;
-    reg [1:0] ack_sync;
+    reg [2:0] ack_sync;
     reg [15:0] rdata_vga;
     reg [15:0] rdata_s1, rdata_s2;
 
@@ -53,10 +54,12 @@ module sram_interface (
             ack_sync <= 0; rdata_s1 <= 0; rdata_s2 <= 0;
             sys_ready <= 0; sys_rdata <= 0;
         end else begin
-            ack_sync <= {ack_sync[0], ack_vga};
+            ack_sync <= {ack_sync[1:0], ack_vga};
             rdata_s1 <= rdata_vga; rdata_s2 <= rdata_s1;
-            sys_ready <= ack_sync[1] & ~ack_sync[0];
-            if (ack_sync[1] & ~ack_sync[0]) sys_rdata <= rdata_s2;
+            // front montant du pulse ack (bit0 = plus récent) ; à ce moment
+            // rdata_s1 contient déjà la donnée (capturée 1 cycle plus tôt)
+            sys_ready <= ack_sync[0] & ~ack_sync[1];
+            if (ack_sync[0] & ~ack_sync[1]) sys_rdata <= rdata_s1;
         end
     end
 
