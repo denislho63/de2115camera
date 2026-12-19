@@ -196,7 +196,7 @@ boot_flash_fail:
 # ============================================================================
 uart_getc_timeout:
     li   t0, UART_STAT
-    li   t1, 100000000          # ~2 secondes à 50 MHz (2s × 50M / ~1 cycle/iter)
+    li   t1, 8333334            # ~2 secondes à 50 MHz (100M cycles / 12 cycles/iter)
 uart_to_loop:
     beqz t1, uart_to_fail
     lw   t2, 0(t0)
@@ -461,10 +461,11 @@ hex_show:
     ret
 
 # ============================================================================
-#  delay_1s() — attend ~1 seconde (50 000 000 cycles @ 50 MHz)
-#  Utilise t0 comme compteur. Clobbers t0.
+#  delay_1s() — attend ~1 seconde (50 MHz, ~12 cycles/iteration à cause du bus)
+#  Chaque instruction passe par le bus_arbiter (IDLE→REQ→WAIT→DONE = 4 cycles)
+#  Boucle = beqz(4) + addi(4) + j(4) = 12 cycles → 50M/12 ≈ 4,17M iterations
 # ============================================================================
-.equ CPU_FREQ_HZ, 50000000
+.equ CPU_FREQ_HZ, 4166667    # 50 MHz / 12 cycles par iteration
 delay_1s:
     li   t0, CPU_FREQ_HZ
 delay_1s_loop:
