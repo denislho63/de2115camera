@@ -636,10 +636,10 @@ autotest_i2c_done:
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
     call delay_1s
 
-    # Debug: pixclk_cnt (HEX4-7, 0x20000728) + fval_cnt low16 (HEX0-3, 0x2000072C)
-    li   t0, 0x20000728
+    # Debug: pix_count (HEX4-7, 0x20000720) + first_pixel (HEX0-3, 0x20000724)
+    li   t0, 0x20000720
     lw   t1, 0(t0)
-    li   t0, 0x2000072C
+    li   t0, 0x20000724
     lw   t2, 0(t0)
     slli t1, t1, 16
     slli t2, t2, 16; srli t2, t2, 16
@@ -647,9 +647,9 @@ autotest_i2c_done:
     li   t0, HEX_BASE
     sw   t1, 0(t0)
     call delay_1s
-    li   t0, 0x20000728
+    li   t0, 0x20000720
     lw   t1, 0(t0)
-    li   t0, 0x2000072C
+    li   t0, 0x20000724
     lw   t2, 0(t0)
     slli t1, t1, 16
     slli t2, t2, 16; srli t2, t2, 16
