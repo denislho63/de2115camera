@@ -90,6 +90,11 @@ font_n: .byte 0x00,0x6C,0x76,0x66,0x66,0x66,0x00,0x00
 font_g: .byte 0x00,0x3E,0x66,0x66,0x3E,0x06,0x3C,0x00
 font_sp: .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 font_eq: .byte 0x00,0x00,0x00,0x7E,0x00,0x7E,0x00,0x00
+font_T:  .byte 0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00
+font_P:  .byte 0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00
+font_V:  .byte 0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00
+font_K:  .byte 0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00
+font_p:  .byte 0x00,0x7C,0x66,0x66,0x7C,0x60,0x60,0x00
 
 # Table d'index étendu: 0-9, A-F, puis S,t,a,r,i,n,g à indices 17-23
 .section .rodata
@@ -101,6 +106,7 @@ font_lut:
     .word font_sp
     .word font_S, font_t, font_a, font_r, font_i, font_n, font_g
     .word font_eq
+    .word font_T, font_P, font_V, font_K, font_p
 
 
     .section .text.boot
@@ -1011,11 +1017,9 @@ vga_putchar:
     li   t0, 'F'
     ble  a2, t0, vga_c_hex
     li   t0, 'a'
-    bltu a2, t0, vga_c_sp
+    bltu a2, t0, vga_c_upper    # 'G'..'Z' → majuscules dédiées
     li   t0, 'f'
     ble  a2, t0, vga_c_hexl
-    li   t0, 'S'
-    beq  a2, t0, vga_c_S
     li   t0, 't'
     beq  a2, t0, vga_c_t
     li   t0, 'a'
@@ -1028,6 +1032,20 @@ vga_putchar:
     beq  a2, t0, vga_c_n
     li   t0, 'g'
     beq  a2, t0, vga_c_g
+    li   t0, 'p'
+    beq  a2, t0, vga_c_p
+    j    vga_c_sp
+vga_c_upper:
+    li   t0, 'S'
+    beq  a2, t0, vga_c_S
+    li   t0, 'T'
+    beq  a2, t0, vga_c_T
+    li   t0, 'P'
+    beq  a2, t0, vga_c_P
+    li   t0, 'V'
+    beq  a2, t0, vga_c_V
+    li   t0, 'K'
+    beq  a2, t0, vga_c_K
     li   t0, '='
     beq  a2, t0, vga_c_eq
     j    vga_c_sp
@@ -1043,6 +1061,11 @@ vga_c_i:    li a2, 21; j vga_c_lut
 vga_c_n:    li a2, 22; j vga_c_lut
 vga_c_g:    li a2, 23; j vga_c_lut
 vga_c_eq:   li a2, 24; j vga_c_lut
+vga_c_T:    li a2, 25; j vga_c_lut
+vga_c_P:    li a2, 26; j vga_c_lut
+vga_c_V:    li a2, 27; j vga_c_lut
+vga_c_K:    li a2, 28; j vga_c_lut
+vga_c_p:    li a2, 29; j vga_c_lut
 vga_c_lut:
     la   t0, font_lut
     slli t1, a2, 2
