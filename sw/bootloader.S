@@ -1052,6 +1052,8 @@ vga_putchar:
     mv   s1, a1              # line
     mv   s2, a3              # color
     # ascii → index font_lut
+    li   t0, '='
+    beq  a2, t0, vga_c_eq
     li   t0, '0'
     bltu a2, t0, vga_c_sp
     li   t0, '9'
