@@ -409,6 +409,9 @@ test_sram:
     li   t0, SRAM_BASE
     li   t1, TEST_PATTERN
     sw   t1, 0(t0)             # écrit 16 bits bas
+    li   t5, 1000              # délai pour laisser la SRAM finir l'écriture
+1:  addi t5, t5, -1
+    bnez t5, 1b
     lw   t2, 0(t0)             # relit
     li   t4, 0xFFFF
     and  t2, t2, t4           # masque 16 bits
@@ -428,6 +431,9 @@ test_sdram:
     li   t0, SDRAM_BASE
     li   t1, TEST_PATTERN
     sw   t1, 0(t0)
+    li   t5, 10000             # délai pour le contrôleur SDRAM (100 MHz, CDC)
+1:  addi t5, t5, -1
+    bnez t5, 1b
     lw   t2, 0(t0)
     bne  t1, t2, test_sdram_err
     li   a0, 0

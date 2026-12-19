@@ -68,21 +68,18 @@ module bus_arbiter #(
                     end
                 end
                 S_REQ: begin
-                    // bus_req was set last cycle; BRAM has now latched the address.
-                    // For reads: rdata will be valid next cycle. For writes: done now.
-                    if (is_write) begin
-                        // Write completes when bus_ready (always 1) → done
-                        bus_req <= 0; state <= S_DONE;
-                    end else begin
-                        // Read: wait one more cycle for BRAM rdata to be valid
-                        state <= S_WAIT;
-                    end
+                    // bus_req was set last cycle. Slave has seen the request at
+                    // this clock edge (BRAM latches addr, SRAM latches req → sys_ready<=0).
+                    // Always go to S_WAIT; completion gated by bus_ready there.
+                    state <= S_WAIT;
                 end
                 S_WAIT: begin
-                    // Now rdata is valid (BRAM read latency = 1 cycle after addr)
-                    // Signal ready to CPU/DMA
-                    bus_req <= 0;
-                    state <= S_DONE;
+                    // BRAM: bus_ready=1 always → completes after 1 wait cycle (rdata valid).
+                    // SRAM: bus_ready=sram_sys_ready → waits until SRAM FSM finishes.
+                    if (bus_ready) begin
+                        bus_req <= 0;
+                        state <= S_DONE;
+                    end
                 end
                 S_DONE: begin
                     cpu_gnt <= 0; dma_gnt <= 0;
@@ -92,9 +89,10 @@ module bus_arbiter #(
         end
     end
 
-    // cpu_ready / dma_ready asserted during S_WAIT (read) or S_REQ→S_DONE (write)
-    assign cpu_ready = cpu_gnt && (state == S_WAIT || (state == S_REQ && is_write && bus_ready));
-    assign dma_ready = dma_gnt && (state == S_WAIT || (state == S_REQ && is_write && bus_ready));
+    // cpu_ready / dma_ready asserted in S_WAIT when bus_ready is high.
+    // Covers both reads (rdata valid) and writes (slave accepted).
+    assign cpu_ready = cpu_gnt && (state == S_WAIT && bus_ready);
+    assign dma_ready = dma_gnt && (state == S_WAIT && bus_ready);
 
     always @(*) begin
         cpu_rdata = bus_rdata;

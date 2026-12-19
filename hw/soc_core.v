@@ -400,7 +400,9 @@ module soc_core (
         endcase
     end
     assign bus_rdata = bus_rdata_mux;
-    assign bus_ready = 1'b1;
+    // bus_ready: 1 pour les périphériques rapides (BRAM, registres),
+    // mais la SRAM a une latence → on met ready à 0 tant que la SRAM n'est pas prete
+    assign bus_ready = sel_sram ? sram_sys_ready : 1'b1;
 
 endmodule
 `default_nettype wire
