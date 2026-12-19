@@ -667,7 +667,7 @@ vga_tag_hex8:
     sw   ra, 0(sp)
     sw   s0, 4(sp)
     mv   s0, a0              # line
-    mv   t0, sp              # buf = sp
+    addi t0, sp, 8           # buf = sp+8 (ne pas écraser ra@0 et s0@4)
     sb   a1, 0(t0)           # buf[0] = tag
     li   t1, '='
     sb   t1, 1(t0)           # buf[1] = '='
