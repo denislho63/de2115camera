@@ -685,9 +685,10 @@ vga_th_loop:
 vga_th_dig:
     addi t5, t5, 48          # '0'
 vga_th_store:
-    addi t6, t2, 2
+    li   t6, 9
+    sub  t6, t6, t2          # index = 9 - t2  (t2=7 → buf[2] = MSB)
     add  t6, t0, t6
-    sb   t5, 0(t6)           # buf[2+i]
+    sb   t5, 0(t6)           # buf[2..9], MSB en premier
     bnez t2, vga_th_loop
     sb   zero, 10(t0)        # NUL
     # vga_puts(a0=col=0, a1=line, a2=buf, a3=blanc)
