@@ -161,6 +161,14 @@ module soc_core (
     wire [15:0] cam_fb_data;
     wire        cam_fb_valid;
     wire [31:0] cam_fb_addr;
+    wire        cam_frame_start, cam_frame_end;
+    // Caméra → SDRAM (moteur dédié, double buffer)
+    wire        cam_sdram_req, cam_sdram_ready;
+    wire [31:0] cam_sdram_addr, cam_sdram_wdata;
+    wire [3:0]  cam_sdram_wstrb;
+    wire [31:0] cam_eng_rdata;
+    wire        cam_eng_ready;
+    wire [1:0]  cam_buf_status;
 
     //=======================================================
     //  Instanciations
@@ -222,6 +230,10 @@ module soc_core (
         .clk_sys(clk_cpu), .rstn(rstn),
         .req(bus_req && sel_sdram), .addr(bus_addr), .wdata(bus_wdata),
         .wstrb(bus_wstrb), .ready(sdram_ready), .rdata(sdram_rdata),
+        // Port caméra dédié (prioritaire)
+        .cam_req(cam_sdram_req), .cam_addr(cam_sdram_addr),
+        .cam_wdata(cam_sdram_wdata), .cam_wstrb(cam_sdram_wstrb),
+        .cam_ready(cam_sdram_ready),
         .sdram_clk(sdram_clk),
         .sdram_req(sdram_req), .sdram_addr(sdram_addr),
         .sdram_wdata(sdram_wdata), .sdram_wstrb(sdram_wstrb),
@@ -278,6 +290,9 @@ module soc_core (
         .FL_ADDR(FL_ADDR), .FL_DQ(FL_DQ),
         .FL_CE_N(FL_CE_N), .FL_OE_N(FL_OE_N), .FL_WE_N(FL_WE_N),
         .FL_RST_N(FL_RST_N), .FL_WP_N(FL_WP_N), .FL_RY(FL_RY));
+
+    // ---- Caméra → SRAM (frame buffer VGA, CDC pixclk → clk_sys) ----
+    // SUPPRIMÉ : la caméra écrit maintenant en SDRAM via cam_capture_engine
 
     // ---- DMA engine + DMA VGA ----
     dma_engine u_dma (.clk(clk_cpu), .rstn(rstn),
@@ -378,11 +393,12 @@ module soc_core (
     // ---- Caméra D5M (OV5640) ----
     d5m_controller u_d5m (
         .clk_sys(clk_cpu), .rstn(rstn),
-        .reg_sel(sel_cam), .reg_off(bus_addr[7:0]),
+        .reg_sel(sel_cam && bus_addr[7:5] == 3'b000), .reg_off(bus_addr[7:0]),
         .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb),
         .reg_we(bus_req && |bus_wstrb),
         .reg_rdata(cam_rdata), .reg_ready(cam_ready),
-        .frame_done_irq(cam_frame_irq),
+        .frame_done_irq(),  // IRQ géré par cam_capture_engine
+        .frame_start_out(cam_frame_start), .frame_end_out(cam_frame_end),
         .D5M_D(D5M_D), .D5M_FVAL(D5M_FVAL), .D5M_LVAL(D5M_LVAL),
         .D5M_PIXLCLK(D5M_PIXLCLK), .D5M_STROBE(D5M_STROBE),
         .D5M_RESET_N(D5M_RESET_N), .D5M_SCLK(D5M_SCLK),
@@ -391,6 +407,23 @@ module soc_core (
         .d5m_xclk(d5m_xclk),
         .fb_data(cam_fb_data), .fb_valid(cam_fb_valid),
         .fb_addr(cam_fb_addr), .fb_ready(1'b1)
+    );
+
+    // ---- Moteur de capture caméra → SDRAM double buffer ----
+    cam_capture_engine u_cam_eng (
+        .clk(clk_cpu), .rstn(rstn),
+        .pix_data(cam_fb_data), .pix_valid(cam_fb_valid),
+        .frame_start(cam_frame_start), .frame_end(cam_frame_end),
+        .ext_trig(KEY[1]),          // KEY[1] = trigger GPIO
+        .sdram_req(cam_sdram_req), .sdram_addr(cam_sdram_addr),
+        .sdram_wdata(cam_sdram_wdata), .sdram_wstrb(cam_sdram_wstrb),
+        .sdram_ready(cam_sdram_ready), .sdram_rdata(32'h0),
+        .reg_sel(sel_cam && bus_addr[7:5] == 3'b001),  // 0x2000_0720-0x273F
+        .reg_off(bus_addr[5:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(cam_eng_rdata), .reg_ready(cam_eng_ready),
+        .frame_done_irq(cam_frame_irq),
+        .buffer_status(cam_buf_status)
     );
 
     // ---- Read mux ----
@@ -414,7 +447,7 @@ module soc_core (
             sel_vga_dma:   bus_rdata_mux = vga_dma_rdata;
             sel_sd:        bus_rdata_mux = sd_rdata;
             sel_usb:       bus_rdata_mux = usb_rdata;
-            sel_cam:       bus_rdata_mux = cam_rdata;
+            sel_cam:       bus_rdata_mux = (bus_addr[7:5] == 3'b001) ? cam_eng_rdata : cam_rdata;
             sel_irq:       bus_rdata_mux = irq_rdata;
             default:       bus_rdata_mux = 32'h0;
         endcase

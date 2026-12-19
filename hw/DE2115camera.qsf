@@ -963,3 +963,4 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_DAT[0]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_CMD
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_DAT[3]
 set_global_assignment -name VERILOG_FILE flash/flash_reader.v
+set_global_assignment -name VERILOG_FILE camera/cam_capture_engine.v

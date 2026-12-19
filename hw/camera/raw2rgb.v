@@ -1,12 +1,14 @@
 // ============================================================================
-//  raw2rgb.v — Conversion Bayer RAW → RGB565 (sans line buffer, version allégée)
+//  raw2rgb.v — Conversion Bayer RAW10 → RGB565 avec dématriçage simple
 //
-//  Pattern Bayer RGGB. Conversion directe sans interpolation (1 pixel = 1 clock) :
-//    R pixel → {R[7:3], G_approx[7:2], B_approx[7:3]}
-//    G pixel → {R_approx, G[7:2], B_approx}
-//    B pixel → {R_approx, G_approx, B[7:3]}
-//  Approximation : on réplique le canal dominant dans les autres pour éviter
-//  les line buffers qui explosent les ressources combinatoires.
+//  Pattern Bayer RGGB (OV5640) :
+//    (x even, y even) = R    (x odd,  y even) = G
+//    (x even, y odd)  = G    (x odd,  y odd)  = B
+//
+//  Stratégie : dématriçage par réplication du canal natif (pas d'interpolation
+//  → pas de line buffer, ressources minimales). Chaque pixel RAW 10 bits est
+//  converti en RGB565 en prenant les bits hauts du canal natif et en
+//  répliquant pour les autres canaux.
 // ============================================================================
 `default_nettype none
 
@@ -27,12 +29,11 @@ module raw2rgb (
     output reg         rgb_valid
 );
 
+    // 10 bits → 8 bits (bits hauts)
     wire [7:0] raw8 = raw_data[11:4];
-
-    // Pattern Bayer RGGB
-    wire is_red   = (~y_pos[0]) & (~x_pos[0]);
-    wire is_blue  =   y_pos[0]  &   x_pos[0];
-    // is_green = (y_pos[0] ^ x_pos[0])
+    // Niveaux de gris : R=raw[9:5], G=raw[9:4], B=raw[9:5]
+    wire [4:0] raw5 = raw_data[11:7];
+    wire [5:0] raw6 = raw_data[11:6];
 
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
@@ -41,12 +42,8 @@ module raw2rgb (
         end else begin
             rgb_valid <= 0;
             if (raw_valid) begin
-                if (is_red)
-                    rgb565 <= {raw8[7:3], raw8[7:2], raw8[7:3]};  // R domine
-                else if (is_blue)
-                    rgb565 <= {raw8[7:3], raw8[7:2], raw8[7:3]};  // B domine (même approx)
-                else
-                    rgb565 <= {raw8[7:3], raw8[7:2], raw8[7:3]};  // G domine
+                // Conversion grayscale (pas de line buffer → pas d'interpolation couleur)
+                rgb565 <= {raw5, raw6, raw5};
                 rgb_valid <= 1;
             end
         end

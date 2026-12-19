@@ -35,6 +35,8 @@ module d5m_controller (
 
     // IRQ
     output wire        frame_done_irq,
+    output wire        frame_start_out,
+    output wire        frame_end_out,
 
     // Ports D5M physiques
     input  wire [11:0] D5M_D,
@@ -177,6 +179,8 @@ module d5m_controller (
     end
 
     assign frame_done_irq = frame_end;
+    assign frame_start_out = frame_start;
+    assign frame_end_out   = frame_end;
 
     // ---- Registres MMIO ----
     always @(posedge clk_sys or negedge rstn) begin
