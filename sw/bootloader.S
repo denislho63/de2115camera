@@ -426,6 +426,7 @@ test_sram_err:
 # ============================================================================
 #  test_sdram() — teste la SDRAM externe (0x1000_0000)
 #  Retourne a0 = 0 si OK, 1 si erreur.
+#  Debug : affiche la valeur lue sur HEX0-HEX7 (32 bits)
 # ============================================================================
 test_sdram:
     li   t0, SDRAM_BASE
@@ -435,6 +436,9 @@ test_sdram:
 1:  addi t5, t5, -1
     bnez t5, 1b
     lw   t2, 0(t0)
+    # Debug : écrire la valeur lue t2 sur le registre HEX (32 bits → HEX0-HEX3)
+    li   t6, HEX_BASE
+    sw   t2, 0(t6)
     bne  t1, t2, test_sdram_err
     li   a0, 0
     ret
