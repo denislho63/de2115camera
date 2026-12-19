@@ -144,7 +144,7 @@
 #define REG_CAM_I2C_STAT   (*(volatile uint32_t *)(CAM_D5M_BASE + 0x4C))  /* status SCCB */
 
 /* ---- Caméra capture engine (SDRAM double buffer) ---- */
-#define CAM_ENG_BASE    0x20000720u
+#define CAM_ENG_BASE    0x20000800u
 
 #define REG_CAM_ENG_CTRL      (*(volatile uint32_t *)(CAM_ENG_BASE + 0x00))  /* bit0=start, bit1=sw_trig, bit2=timer, bit3=gpio, bit4=single */
 #define REG_CAM_ENG_STATUS    (*(volatile uint32_t *)(CAM_ENG_BASE + 0x04))  /* bit0=armed, bit1=busy, bit2=done, bit3=buf_idx, bit4=gpio_lvl */

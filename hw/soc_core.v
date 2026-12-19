@@ -104,7 +104,7 @@ module soc_core (
     wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
          sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
     wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
-    wire sel_uart_sys, sel_cam, sel_sram, sel_flash;
+    wire sel_uart_sys, sel_cam, sel_cam_eng, sel_sram, sel_flash;
 
     // BRAM
     wire [31:0] bram_rdata, bram_blk_rdata;
@@ -209,6 +209,7 @@ module soc_core (
     assign sel_uart_sys= (bus_addr >= 32'h2000_0300 && bus_addr < 32'h2000_0310);
     assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
     assign sel_cam     = (bus_addr >= 32'h2000_0700 && bus_addr < 32'h2000_0800);
+    assign sel_cam_eng = (bus_addr >= 32'h2000_0800 && bus_addr < 32'h2000_0900);
     assign sel_sram    = (bus_addr >= 32'h5000_0000 && bus_addr < 32'h5010_0000);  // SRAM 1 Mo
     assign sel_flash   = (bus_addr >= 32'h6000_0000 && bus_addr < 32'h6100_0000);  // Flash 16 Mo
 
@@ -393,7 +394,7 @@ module soc_core (
     // ---- Caméra D5M (OV5640) ----
     d5m_controller u_d5m (
         .clk_sys(clk_cpu), .rstn(rstn),
-        .reg_sel(sel_cam && bus_addr[7:5] == 3'b000), .reg_off(bus_addr[7:0]),
+        .reg_sel(sel_cam), .reg_off(bus_addr[7:0]),
         .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb),
         .reg_we(bus_req && |bus_wstrb),
         .reg_rdata(cam_rdata), .reg_ready(cam_ready),
@@ -418,7 +419,7 @@ module soc_core (
         .sdram_req(cam_sdram_req), .sdram_addr(cam_sdram_addr),
         .sdram_wdata(cam_sdram_wdata), .sdram_wstrb(cam_sdram_wstrb),
         .sdram_ready(cam_sdram_ready), .sdram_rdata(32'h0),
-        .reg_sel(sel_cam && bus_addr[7:5] == 3'b001),  // 0x2000_0720-0x273F
+        .reg_sel(sel_cam_eng),
         .reg_off(bus_addr[5:0]),
         .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
         .reg_rdata(cam_eng_rdata), .reg_ready(cam_eng_ready),
@@ -447,7 +448,8 @@ module soc_core (
             sel_vga_dma:   bus_rdata_mux = vga_dma_rdata;
             sel_sd:        bus_rdata_mux = sd_rdata;
             sel_usb:       bus_rdata_mux = usb_rdata;
-            sel_cam:       bus_rdata_mux = (bus_addr[7:5] == 3'b001) ? cam_eng_rdata : cam_rdata;
+            sel_cam:       bus_rdata_mux = cam_rdata;
+            sel_cam_eng:   bus_rdata_mux = cam_eng_rdata;
             sel_irq:       bus_rdata_mux = irq_rdata;
             default:       bus_rdata_mux = 32'h0;
         endcase

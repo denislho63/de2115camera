@@ -557,15 +557,15 @@ test_sdram_err:
 #  Boucle: capture image → compte pixels gris > 128 → affiche HEX0-3
 #  jusqu'à relâchement de KEY[1]. Papier noir/blanc devant caméra = test rapide.
 # ============================================================================
-.equ CAM_ENG_BASE,   0x20000720
-.equ CAM_ENG_CTRL,   0x20000720
-.equ CAM_ENG_STATUS, 0x20000724
-.equ CAM_ENG_WIDTH,  0x20000728
-.equ CAM_ENG_HEIGHT, 0x2000072C
-.equ CAM_ENG_BUF0,   0x20000730
-.equ CAM_ENG_BUF1,   0x20000734
-.equ CAM_ENG_TIMER,  0x20000738
-.equ CAM_ENG_FCNT,   0x2000073C
+.equ CAM_ENG_BASE,   0x20000800
+.equ CAM_ENG_CTRL,   0x20000800
+.equ CAM_ENG_STATUS, 0x20000804
+.equ CAM_ENG_WIDTH,  0x20000808
+.equ CAM_ENG_HEIGHT, 0x2000080C
+.equ CAM_ENG_BUF0,   0x20000810
+.equ CAM_ENG_BUF1,   0x20000814
+.equ CAM_ENG_TIMER,  0x20000818
+.equ CAM_ENG_FCNT,   0x2000081C
 .equ REG_KEY,        0x2000000C
 .equ CAM_W,          640
 .equ CAM_H,          480
