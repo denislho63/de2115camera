@@ -118,6 +118,11 @@ _start:
     # Test VGA : fond noir plein écran + "Starting" en vert ligne 0
     li   a0, 0                  # noir
     call vga_clear_screen
+    # Vérif: lire SRAM[0] après clear → doit être 0. Affiche sur HEX0-3 temporairement
+    li   t0, 0x50000000
+    lw   t1, 0(t0)
+    li   t0, HEX_BASE
+    sw   t1, 0(t0)              # HEX = valeur lue (0 si OK)
     li   a0, 0                  # col 0
     li   a1, 0                  # line 0
     call vga_clear_line
@@ -126,6 +131,8 @@ _start:
     la   a2, str_starting       # chaîne
     li   a3, 0x7E0              # vert
     call vga_puts
+    li   a0, 1                  # restaure HEX0=1
+    call hex_show
     call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
     call uart_puts
