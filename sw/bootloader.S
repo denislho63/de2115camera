@@ -651,25 +651,14 @@ autotest_loop:
 
     # ---- Attendre frame_done (STATUS bit2=done, sticky) ----
     li   t0, CAM_ENG_STATUS
-    li   t3, 4000000          # timeout ~0.5s
+    li   t3, 4000000          # timeout ~1s
 autotest_wait:
-    beqz t3, autotest_show_fcnt   # timeout → affiche frame_cnt
+    beqz t3, autotest_count_pixels   # timeout → compter quand même
     lw   t1, 0(t0)
     andi t2, t1, 4            # bit2 = done (sticky)
     addi t3, t3, -1
     beqz t2, autotest_wait    # pas encore done → attendre
-    j    autotest_count_pixels
-
-autotest_show_fcnt:
-    # Affiche le compteur de trames pour debug (montre si la caméra produit des frames)
-    li   t0, CAM_ENG_FCNT
-    lw   t3, 0(t0)
-    li   t0, HEX_BASE
-    slli t3, t3, 16           # frame_cnt dans HEX4-7
-    li   t4, 0x3
-    or   t3, t3, t4           # HEX0 = 3 (stage)
-    sw   t3, 0(t0)
-    j    autotest_loop
+    # done vu → compter
 
 autotest_count_pixels:
 
@@ -709,9 +698,13 @@ autotest_next2:
     j    autotest_count
 
 autotest_disp:
-    # Afficher le compteur sur HEX0-3 (HEX4-7 = 0)
+    # HEX0-3 = compteur pixels bruyants, HEX4-7 = frame counter
+    li   t0, CAM_ENG_FCNT
+    lw   t5, 0(t0)            # frame_cnt
+    slli t5, t5, 16           # dans HEX4-7
+    slli t3, t3, 16; srli t3, t3, 16   # compteur 16 bits dans HEX0-3
+    or   t3, t3, t5
     li   t0, HEX_BASE
-    slli t3, t3, 16; srli t3, t3, 16
     sw   t3, 0(t0)
     j    autotest_loop
 
