@@ -34,9 +34,12 @@ DE2_115_RISCV_PROJECT/
 │   ├── HARDWARE.md     ← Doc HW : modules, broches, PLL, ressources
 │   ├── SOFTWARE.md     ← Doc SW : bootloader, build, OpenOCD/GDB
 │   └── HAL.md          ← Doc HAL : API complète
-├── hw/                 ← 22 modules Verilog
-│   ├── bus/            ← bus_arbiter.v, addr_decoder.v
-│   ├── bram/           ← bram_blocks.v (4×8KB)
+├── hw/                 ← Modules Verilog (~30 fichiers)
+│   ├── DE2115camera.v  ← Top-level Quartus (wrapper: ports + PLL + reset + soc_core)
+│   ├── soc_core.v      ← Cœur SoC (CPU + bus + tous les périphériques)
+│   ├── bus/            ← bus_arbiter.v (FSM handshake), addr_decoder.v
+│   ├── bram/           ← bram_blocks.v (4×8KB en M9K)
+│   ├── common/         ← bram_32k.v (32KB M9K), seg7_dec.v, soc_pll.v, reset_sync.v, clignotant_1hz.v
 │   ├── dma/            ← dma_engine.v, dma_sram_fill.v
 │   ├── hmi/            ← hmi_periph.v (7-seg, LED, KEY, SW)
 │   ├── irq/            ← irq_controller.v (32 IRQ + 4 timers)
@@ -44,14 +47,18 @@ DE2_115_RISCV_PROJECT/
 │   ├── lcd/            ← lcd_hd44780.v (LCD 16×2)
 │   ├── periph/         ← uart_sys.v, uart_periph.v, i2c_*, spi_*, gpio.v
 │   ├── sdcard/         ← sd_boot_reader.v, sdcard_spi.v
-│   ├── sdram/          ← sdram_controller.v (IS42S16160 32Mo @100MHz), sdram_bus_if.v (CDC 50↔100MHz)
-│   ├── sram/           ← sram_interface.v (frame buffer VGA)
+│   ├── sdram/          ← sdram_controller.v, sdram_init.v, sdram_bus_if.v (IS42S16160 @100MHz)
+│   ├── sram/           ← sram_interface.v (frame buffer VGA + accès CPU)
 │   ├── usb/            ← usb_device_cy7c67200.v (CY7C67200 HPI)
-│   ├── vga/            ← vga_controller.v, de2_115_riscv_vga_sram.v
-│   ├── camera/         ← d5m_controller.v, ccd_capture.v, raw2rgb.v, d5m_i2c_config.v (OV5640 5MP)
+│   ├── vga/            ← vga_controller.v
+│   ├── camera/         ← d5m_controller.v, ccd_capture.v, raw2rgb.v, d5m_i2c_config.v (OV5640)
+│   ├── boot_b0..3.hex  ← BRAM 32k initialisée avec le bootloader (généré par sw/build.cmd)
 │   └── ip/picorv32/    ← cloner : git clone https://github.com/YosysHQ/picorv32.git
 ├── sw/
-│   ├── bootloader.S    ← Boot SD (2Mo, marqueur) + UART fallback "PROG?"
+│   ├── build.cmd       ← Script de compilation automatique (cmd.exe Windows, autonome)
+│   ├── bin2hex.ps1     ← Conversion firmware.bin → boot_b0..3.hex (PowerShell)
+│   ├── linker.ld       ← Linker script (BRAM 32K @ 0x0, stack top 0x7FF0)
+│   ├── bootloader.S    ← Boot SD (2Mo, marqueur) + UART fallback + tests mémoire + 7-seg
 │   ├── main.c          ← App demo HAL
 │   ├── main_app.c      ← App bootée depuis SD
 │   └── hal/            ← de2115_regs.h, de2115_hal.h/.c, graphics.h/.c, font8x8.h/.c
@@ -60,110 +67,146 @@ DE2_115_RISCV_PROJECT/
     └── uart_prog.py         ← Programmation UART 460800 bauds
 ```
 
-## 5. Memory Map (rappel rapide)
+## 5. Memory Map (répartition mémoire complète)
 
-| Adresse | Périphérique |
-|---|---|
-| `0x0000_0000` | BRAM 32KB (code bootloader) |
-| `0x1000_0000` | SDRAM 16MB (code app + data + images) |
-| `0x2000_0000` | HMI (HEX, LEDR, LEDG, KEY, SW, edge) |
-| `0x2000_0010` | UART app (115200) |
-| `0x2000_0020-5F` | I2C M/S, SPI M/S |
-| `0x2000_0060` | DMA engine (4 canaux, descripteurs chaînés) |
-| `0x2000_00B0` | DMA VGA (SDRAM→SRAM fill) |
-| `0x2000_0200` | SD boot reader |
-| `0x2000_0300` | UART système 460800 bauds |
-| `0x2000_0400` | IRQ controller + 4 timers 32 bits |
-| `0x2000_0500` | USB device CY7C67200 |
-| `0x2000_0600` | LCD HD44780 16×2 |
-| `0x2000_0700` | Caméra D5M OV5640 (ctrl + SCCB) |
-| `0x4000_0000` | 4 blocs BRAM 8KB (0x4000_0000, 2000, 4000, 6000) |
-| `0x5000_0000` | SRAM frame buffer VGA (mappée) |
+| Adresse | Taille | Périphérique | Accès CPU | Test boot |
+|---|---|---|---|---|
+| `0x0000_0000` | 32 KB | **BRAM interne** (code bootloader + stack) | ✅ | `test_bram()` → `E` si KO |
+| `0x1000_0000` | 16 MB | **SDRAM** (code app + data + images) | ✅ via contrôleur 100 MHz | `test_sdram()` → `D` si KO |
+| `0x2000_0000` | 32 B | HMI (HEX, LEDR, LEDG, KEY, SW) | ✅ | — |
+| `0x2000_0010` | 16 B | UART app (115200, GPIO[35:34]) | ✅ | — |
+| `0x2000_0020-5F` | 64 B | I2C M/S, SPI M/S | ✅ | — |
+| `0x2000_0060` | 64 B | DMA engine (4 canaux) | ✅ | — |
+| `0x2000_00B0` | 16 B | DMA VGA (SDRAM→SRAM) | ✅ | — |
+| `0x2000_0200` | 32 B | SD boot reader | ✅ | — |
+| `0x2000_0300` | 16 B | UART système 460800 | ✅ | — |
+| `0x2000_0400` | 128 B | IRQ controller + 4 timers | ✅ | — |
+| `0x2000_0500` | 32 B | USB device CY7C67200 | ✅ | — |
+| `0x2000_0600` | 16 B | LCD HD44780 16×2 | ✅ | — |
+| `0x2000_0700` | 256 B | Caméra D5M OV5640 | ✅ | — |
+| `0x4000_0000` | 32 KB | 4 blocs BRAM 8KB (DMA rapide) | ✅ | — |
+| `0x5000_0000` | 1 MB | **SRAM** (frame buffer VGA + CPU) | ✅ muxé avec DMA VGA | `test_sram()` → `A` si KO |
 
-## 6. Commandes essentielles
+**Stack** : `0x0000_7FF0` (haut de la BRAM 32k, pas en SDRAM).
 
-### Build firmware
-```bash
-cd sw/
-riscv64-unknown-elf-gcc -march=rv32im -mabi=ilp32 -O2 -g -nostdlib \
-    -T linker.ld bootloader.S main.c hal/*.c -o firmware.elf
-riscv64-unknown-elf-objcopy -O binary firmware.elf firmware.bin
+## 6. Chaîne de compilation RISC-V (Windows)
+
+### Installation
+Toolchain xPack installée dans :
+```
+C:\de2-115\riscv-toolchain\xpack-riscv-none-elf-gcc-14.2.0-1\bin\
+```
+Compilateur : `riscv-none-elf-gcc` 14.2.0 (xPack GNU RISC-V Embedded GCC)
+
+### Build automatique (recommandé)
+```cmd
+cd C:\de2-115\DE2-115_v.3.0.6_SystemCD\DE2_115_demonstrations\DE2_115_RISCV_PROJECT\sw
+build.cmd
+```
+Le script fait :
+1. `riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -O2 -nostdlib -T linker.ld bootloader.S -o firmware.elf`
+2. `riscv-none-elf-objcopy -O binary firmware.elf firmware.bin`
+3. `bin2hex.ps1` → génère `hw/boot_b0..3.hex` (BRAM 32k, 8192 mots × 4 bancs)
+4. Affiche le désassemblage
+
+### Build manuel
+```cmd
+set PATH=C:\de2-115\riscv-toolchain\xpack-riscv-none-elf-gcc-14.2.0-1\bin;%PATH%
+cd sw\
+riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -O2 -g -nostdlib -T linker.ld bootloader.S -o firmware.elf
+riscv-none-elf-objcopy -O binary firmware.elf firmware.bin
+powershell -File bin2hex.ps1 -BinFile firmware.bin -HwDir ..\hw
 ```
 
-### Boot SD card
-```bash
-python tools/make_sd_image.py firmware.bin -o sd.img
-sudo dd if=sd.img of=/dev/sdX bs=512 conv=fsync
-```
-
-### Boot UART (sans SD)
-```bash
-python tools/uart_prog.py firmware.bin --port /dev/ttyUSB0
-picocom -b 460800 /dev/ttyUSB0    # logs: RiscV / SDCard|PROG? / SDRAM / Jump
-```
-
-### Debug JTAG
-```bash
-openocd -f openocd_de2115.cfg &
-riscv64-unknown-elf-gdb firmware.elf
-  (gdb) target remote :3333
-  (gdb) load
-  (gdb) break main
-  (gdb) continue
-```
-
-### Git
-```bash
-cd "DE2_115_RISCV_PROJECT"
-git add -A
-git commit -m "message"
-git push origin main
+### Compilation Quartus + programmation
+```cmd
+cd hw\
+quartus_sh --flow compile DE2115camera
+quartus_pgm -c "USB-Blaster" -m JTAG -o "p;DE2115camera.sof"
 ```
 
 ## 7. Séquence de boot (bootloader.S)
 
-1. `"RiscV\n"` sur UART sys
-2. Tente SD → OK : `"SDCard\n"` → lit 2Mo → `"SDRAM\n"` → cherche marqueur `###RISCV_STARTUP_BOOT_ENTRY###=>` (32 octets) → memmove 32 octets → `"Jump\n"` → `jr 0x1000_0000`
-3. KO : `"PROG?\n"` → attend 1er octet UART → si `#` : reçoit marqueur + 64Ko → SDRAM → jump ; sinon reset
+Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 
-## 8. Points d'attention / décisions prises
+| HEX0 | Étape | Description |
+|---|---|---|
+| `1` | RiscV démarré | CPU OK, BRAM lue |
+| `E` | Erreur BRAM | test_bram() KO → boucle infinie |
+| `A` | Erreur SRAM | test_sram() KO → boucle infinie |
+| `D` | Erreur SDRAM | test_sdram() KO → continue quand même |
+| `2` | Chargement SDCard | SD OK, lit 2 Mo → SDRAM |
+| `3` | Chargement UART | Pas de SD, attend `PROG?` sur UART 460800 |
+| `5` | Jump to application | Saut vers `0x1000_0000` |
 
-- **PicoRV32** choisi (pas SERV) pour fréquence 50-80 MHz sur Cyclone IV
-- **Boot SD sans FAT** : dump raw 2 Mo + marqueur 32 octets (lisible sur PC avec dd)
-- **Fallback UART** à 460800 bauds pour programmation sans SD card
-- **SRAM dédiée au VGA** (pas de refresh, accès 25 MHz continu)
-- **DMA prioritaire sur CPU** dans l'arbitre bus
-- **IRQ 12 = VGA vsync** → moment idéal pour DMA image suivante SDRAM→SRAM
-- **4 blocs BRAM 8KB** réservés pour buffers rapides DMA (traitement image, audio...)
-- **UART sys 460800** séparée de l'UART app 115200 (logs boot vs logs app)
-- **CY7C67200 en mode DEVICE** (pas host) via HPI 16 bits
+UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
 
-## 9. Ressources FPGA utilisées
+## 8. Tests en cours (2026-12-19)
+
+- ✅ CPU démarre, BRAM OK (affiche `1`)
+- ✅ `call`/`ret` OK (bus_arbiter FSM corrigé, latence BRAM gérée)
+- ⚠️ **test_sram() échoue** (affiche `A`) — accès SRAM @ 0x5000_0000 retourne mauvaise valeur
+  - `bus_ready` connecté à `sram_sys_ready` quand `sel_sram`
+  - `sram_interface` : `sys_ready=1` quand idle, FSM sys_st pour read/write
+  - Piste suivante : vérifier que le VGA (25 MHz) n'accapare pas le port SRAM, ou que l'adressage `bus_addr[19:1]` est correct
+- ⬜ test_sdram() non encore validé (arrive après test_sram)
+- ⬜ Boot SD/UART non testé
+
+## 9. Points d'attention / décisions prises
+
+- **PicoRV32** avec `PROGADDR_RESET=0x0000_0000`, `STACKADDR=0x0000_7FF0` (BRAM, pas SDRAM)
+- **bus_arbiter** : FSM IDLE→REQ→WAIT→DONE, `cpu_ready` uniquement quand rdata valide (latence BRAM=1 cycle)
+- **BRAM en M9K** : 4 bancs 8 bits nommés séparément pour inférence automatique
+- **Boot SD sans FAT** : dump raw 2 Mo + marqueur 32 octets
+- **Fallback UART** 460800 bauds
+- **Clignotant 1 Hz** indépendant sur LEDG[8] (`hw/common/clignotant_1hz.v`)
+- **UART sys 460800** séparée de l'UART app 115200
+
+## 10. Ressources FPGA utilisées (dernier fit)
 
 | Ressource | Utilisé | Total | % |
 |---|---|---|---|
-| LUTs | ~6 600 | 114 480 | 5,8 % |
-| M9K BRAM | ~80 | 432 | 18 % |
+| Logic elements | ~10 000 | 114 480 | ~9 % |
+| Registres | ~6 000 | 114 480 | ~5 % |
+| M9K BRAM | ~788 kbits | 3 981 kbits | ~20 % |
+| Pins | 506 | 529 | 96 % |
 
-## 10. Prochaines étapes possibles (TODO)
+## 11. Commandes Quartus (depuis hw/)
 
-- [x] Implémenter le vrai contrôleur SDRAM (`hw/sdram/sdram_controller.v` — IS42S16160 32Mo @100MHz + CDC)
-- [ ] Connecter le top-level complet (tous les modules dans un seul .v)
-- [ ] Firmware CY7C67200 pour USB CDC (port série virtuel côté PC)
-- [x] Police 8x8 complète (`font8x8.c` — 256 glyphes, domaine public dhepper/font8x8)
-- [ ] Double buffering VGA (2 frame buffers en SRAM, swap sur vsync)
-- [x] Driver caméra D5M complet (`hw/camera/` — CCD_Capture + RAW2RGB + I2C/SCCB config OV5640)
-- [ ] Tests unitaires HAL (simulation Verilator ou QEMU riscv32)
-- [ ] CI GitHub Actions (build RISC-V + lint Verilog)
+```cmd
+cd hw\
+quartus_sh --flow compile DE2115camera         REM map + fit + asm (~40 min)
+quartus_map --read_settings_files=on --write_settings_files=off DE2115camera -c DE2115camera
+quartus_fit --read_settings_files=off --write_settings_files=off DE2115camera -c DE2115camera
+quartus_asm DE2115camera
+quartus_sta DE2115camera -c DE2115camera        REM timing analysis
+quartus_pgm -c "USB-Blaster" -m JTAG -o "p;DE2115camera.sof"
+```
 
-## 11. Liens utiles
+Le `.sof` est généré dans `hw/` et copié à la racine du projet.
+
+## 12. TODO
+
+- [x] Contrôleur SDRAM réel (`hw/sdram/`)
+- [x] Police 8×8 complète (256 glyphes)
+- [x] Driver caméra D5M (`hw/camera/`)
+- [x] Toolchain RISC-V Windows + build.cmd autonome
+- [x] Démarrage 100% BRAM (stack 0x7FF0)
+- [x] bus_arbiter FSM avec handshake correct
+- [ ] **Fixer test_sram() — affiche `A`**
+- [ ] Valider test_sdram() (affiche `D` si KO)
+- [ ] Boot SD/UART end-to-end
+- [ ] Firmware CY7C67200 USB CDC
+- [ ] Double buffering VGA
+- [ ] CI GitHub Actions
+
+## 13. Liens utiles
 
 - PicoRV32 : https://github.com/YosysHQ/picorv32
-- RISC-V Debug Spec : https://riscv.org/wp-content/uploads/2024/12/riscv-debug-release.pdf
+- xPack RISC-V GCC : https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack
 - DE2-115 : https://www.terasic.com.tw/cgi-bin/page/archive.pl?Language=English&CategoryNo=139&No=502
-- OpenOCD RISC-V : https://github.com/riscv-collab/riscv-openocd
 - font8x8 : https://github.com/dhepper/font8x8
 
 ---
 
-*Dernière mise à jour : 2025-12-19 — Ajout contrôleur SDRAM, police 8x8 complète (256 glyphes), driver caméra D5M (OV5640)*
+*Dernière mise à jour : 2026-12-19 — Toolchain RISC-V 14.2.0, build.cmd autonome, bus_arbiter FSM fix, démarrage BRAM OK (affiche 1), test SRAM en cours (affiche A)*
