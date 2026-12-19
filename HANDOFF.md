@@ -230,7 +230,20 @@ Architecture : D5M → ccd_capture → raw2rgb (grayscale) → `cam_capture_engi
 **IRQ** : `frame_done` → IRQ ligne 23
 **SDRAM** : port caméra prioritaire sur bus CPU pendant la capture
 
-## 15. Liens utiles
+## 15. HAL Caméra (fonctions dans `sw/hal/de2115_hal.h`)
+
+| Fonction | Description |
+|---|---|
+| `cam_init(w, h)` | Init moteur capture (défaut 1280×960, BUF0=0x1000_0000) |
+| `cam_request_image(buf)` | Capture dans buffer 1 ou 2, bloque jusqu'à frame_done, retourne adresse SDRAM |
+| `cam_wait_frame_done()` | Polling status jusqu'à fin de trame |
+| `rgb565_to_gray8(rgb565)` | Conversion RGB565 → gris 8 bits (Y = 77R+150G+29B >> 8) |
+| `cam_count_noise_pixels(buf, threshold)` | Compte pixels gris > threshold (défaut 128) dans le buffer SDRAM |
+| `hex_write4(value)` | Affiche 16 bits sur HEX0-HEX3 |
+
+App démo : `sw/cam_demo.c` — capture buffer 1→2 en alternance, compte bruit, affiche HEX0-3.
+
+## 16. Liens utiles
 
 - PicoRV32 : https://github.com/YosysHQ/picorv32
 - xPack RISC-V GCC : https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack

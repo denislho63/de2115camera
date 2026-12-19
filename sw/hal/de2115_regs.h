@@ -143,6 +143,32 @@
 #define REG_CAM_I2C_CTRL   (*(volatile uint32_t *)(CAM_D5M_BASE + 0x40))  /* config SCCB */
 #define REG_CAM_I2C_STAT   (*(volatile uint32_t *)(CAM_D5M_BASE + 0x4C))  /* status SCCB */
 
+/* ---- Caméra capture engine (SDRAM double buffer) ---- */
+#define CAM_ENG_BASE    0x20000720u
+
+#define REG_CAM_ENG_CTRL      (*(volatile uint32_t *)(CAM_ENG_BASE + 0x00))  /* bit0=start, bit1=sw_trig, bit2=timer, bit3=gpio, bit4=single */
+#define REG_CAM_ENG_STATUS    (*(volatile uint32_t *)(CAM_ENG_BASE + 0x04))  /* bit0=armed, bit1=busy, bit2=done, bit3=buf_idx, bit4=gpio_lvl */
+#define REG_CAM_ENG_WIDTH     (*(volatile uint32_t *)(CAM_ENG_BASE + 0x08))
+#define REG_CAM_ENG_HEIGHT    (*(volatile uint32_t *)(CAM_ENG_BASE + 0x0C))
+#define REG_CAM_ENG_BUF0      (*(volatile uint32_t *)(CAM_ENG_BASE + 0x10))  /* adresse SDRAM buffer 0 */
+#define REG_CAM_ENG_BUF1      (*(volatile uint32_t *)(CAM_ENG_BASE + 0x14))  /* adresse SDRAM buffer 1 */
+#define REG_CAM_ENG_TIMER     (*(volatile uint32_t *)(CAM_ENG_BASE + 0x18))  /* période ms */
+#define REG_CAM_ENG_FRAME_CNT (*(volatile uint32_t *)(CAM_ENG_BASE + 0x1C))  /* compteur trames (RO) */
+
+/* Bits CAM_ENG_CTRL */
+#define CAM_CTRL_START      (1u << 0)
+#define CAM_CTRL_SW_TRIG    (1u << 1)
+#define CAM_CTRL_TIMER_EN   (1u << 2)
+#define CAM_CTRL_GPIO_EN    (1u << 3)
+#define CAM_CTRL_SINGLE     (1u << 4)
+
+/* Bits CAM_ENG_STATUS */
+#define CAM_STAT_ARMED      (1u << 0)
+#define CAM_STAT_BUSY       (1u << 1)
+#define CAM_STAT_DONE       (1u << 2)
+#define CAM_STAT_BUF_IDX    (1u << 3)
+#define CAM_STAT_GPIO_LVL   (1u << 4)
+
 /* ---- IRQ numbers ---- */
 #define IRQ_TIMER0      0
 #define IRQ_TIMER1      1
