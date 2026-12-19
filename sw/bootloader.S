@@ -115,9 +115,11 @@ _start:
     # ---- "RiscV" : CPU démarre en ROM ----
     li   a0, 1                  # Étape 1 : RiscV démarré
     call hex_show
-    # Test VGA : efface ligne 0 + affiche "Starting" en vert
-    li   a0, 0
-    li   a1, 0
+    # Test VGA : fond noir plein écran + "Starting" en vert ligne 0
+    li   a0, 0                  # noir
+    call vga_clear_screen
+    li   a0, 0                  # col 0
+    li   a1, 0                  # line 0
     call vga_clear_line
     li   a0, 0                  # col 0
     li   a1, 0                  # line 0
@@ -1081,6 +1083,22 @@ vga_ps_done:
     lw   s2, 12(sp)
     lw   s3, 16(sp)
     addi sp, sp, 24
+    ret
+
+# ---- vga_clear_screen(a0=color565) — remplit tout le frame buffer (153600 mots 32 bits) ----
+vga_clear_screen:
+    li   t0, VGA_FB
+    li   t1, 153600           # 640*480/2 mots 32 bits
+    li   t2, 0                # col counter pour reuse... non, simple loop
+vga_cls_loop:
+    beqz t1, vga_cls_done
+    slli t3, a0, 16
+    or   t3, t3, a0          # {color, color} = 2 pixels identiques
+    sw   t3, 0(t0)
+    addi t0, t0, 4
+    addi t1, t1, -1
+    j    vga_cls_loop
+vga_cls_done:
     ret
 
 # ---- vga_clear_line(a0=line, a1=color) — efface une ligne de texte (80 chars) ----
