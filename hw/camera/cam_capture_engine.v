@@ -134,6 +134,7 @@ module cam_capture_engine (
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin
             state <= S_IDLE;
+            armed <= 0;
             buf_idx <= 0;
             wr_addr <= 0;
             pix_cnt <= 0;
