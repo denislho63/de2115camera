@@ -634,8 +634,6 @@ autotest_i2c_done:
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
     call delay_1s
-    li   a0, 0x3              # étape 3: prêt, entre dans la boucle
-    call hex_show
 
 autotest_loop:
     # ---- Vérifier KEY[1] relâchée → sortir ----
