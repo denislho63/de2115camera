@@ -38,3 +38,13 @@ hw/*.qsf.bak
 !hw/DE2115camera.qsf
 hw/incremental_db/
 hw/*.qws
+db/
+*.qws
+*.cdf
+*.jdi
+*.sld
+*.done
+*.qmsg
+hw/.qsys_edit/
+quartus_commands.bat
+setenv.bat
