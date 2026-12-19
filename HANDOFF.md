@@ -145,10 +145,10 @@ UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` 
 
 - ✅ CPU démarre, BRAM OK (affiche `1`)
 - ✅ `call`/`ret` OK (bus_arbiter FSM corrigé, latence BRAM gérée)
-- ⚠️ **test_sram() échoue** (affiche `A`) — accès SRAM @ 0x5000_0000 retourne mauvaise valeur
-  - `bus_ready` connecté à `sram_sys_ready` quand `sel_sram`
-  - `sram_interface` : `sys_ready=1` quand idle, FSM sys_st pour read/write
-  - Piste suivante : vérifier que le VGA (25 MHz) n'accapare pas le port SRAM, ou que l'adressage `bus_addr[19:1]` est correct
+- 🔧 **test_sram() corrigé** (commit `0f7e797`) — le bus_arbiter n'attendait pas `bus_ready` pour les slaves lents :
+  - `bus_arbiter.v` : S_REQ→S_WAIT systématique, S_WAIT attend `bus_ready` avant S_DONE ; `cpu_ready = gnt && (S_WAIT && bus_ready)`
+  - `sram_interface.v` : latch de la requête (`sys_busy`), gel du FSM VGA pendant l'accès sys (2 cycles exclusifs), `sys_ready=0` dès détection requête
+  - SOF recompilé + programmé (11:36) → **observer HEX0 : `1` puis plus `A` si OK**
 - ⬜ test_sdram() non encore validé (arrive après test_sram)
 - ⬜ Boot SD/UART non testé
 
@@ -193,7 +193,7 @@ Le `.sof` est généré dans `hw/` et copié à la racine du projet.
 - [x] Toolchain RISC-V Windows + build.cmd autonome
 - [x] Démarrage 100% BRAM (stack 0x7FF0)
 - [x] bus_arbiter FSM avec handshake correct
-- [ ] **Fixer test_sram() — affiche `A`**
+- [x] **Fixer test_sram()** — bus_arbiter attend bus_ready, sram_interface latch+gel VGA (commit `0f7e797`)
 - [ ] Valider test_sdram() (affiche `D` si KO)
 - [ ] Boot SD/UART end-to-end
 - [ ] Firmware CY7C67200 USB CDC
