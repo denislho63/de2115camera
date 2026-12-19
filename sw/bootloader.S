@@ -962,10 +962,10 @@ autotest_show:
     li   t0, CAM_ENG_STATUS
     lw   a2, 0(t0)
     call vga_tag_hex8
-    # L8: r= readback CAM_ENG_CTRL (vérifie que l'écriture a atterri)
+    # L8: 4= total pix_pulse vus par le moteur (0x20000838)
     li   a0, 8
-    li   a1, 'r'
-    li   t0, CAM_ENG_CTRL
+    li   a1, '4'
+    li   t0, 0x20000838
     lw   a2, 0(t0)
     call vga_tag_hex8
 

@@ -150,7 +150,7 @@ module cam_capture_engine (
             sdram_wdata <= 0;
             sdram_wstrb <= 0;
         end else begin
-            dbg_pix_count <= dbg_pix_count + 1;  // free-running : prouve que l'horloge tourne
+            if (pix_pulse) dbg_pix_count <= dbg_pix_count + 1;  // total pix_pulse (tous états)
             case (state)
                 S_IDLE: begin
                     sdram_req <= 0;
@@ -250,7 +250,7 @@ module cam_capture_engine (
                     4'hB: reg_rdata <= cam_height;
                     4'hC: reg_rdata <= cam_buf0;
                     4'hD: reg_rdata <= cam_buf1;
-                    4'hE: reg_rdata <= cam_timer_ms;
+                    4'hE: reg_rdata <= dbg_pix_count; // 0x38 read → total pix_pulse
                     4'hF: reg_rdata <= pix_cnt; // nb de pixels écrits lors de la dernière capture
                     default: reg_rdata <= 0;
                 endcase
