@@ -144,7 +144,7 @@ Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 
 **Sélection boot** : `SW[0]=1` → tentative SD, `SW[0]=0` → UART (2s) → Flash → reset.
 **Ordre de fallback** : SD → UART (2s timeout) → Flash → reset.
-**Auto-test** : `KEY[1]` enfoncée au boot (après tests mémoire) → bypass SD/UART/Flash → boucle auto-test caméra (capture 640×480 → compte pixels gris>128 → HEX0-3) jusqu'à relâchement KEY[1]. Test rapide : papier noir/blanc devant la caméra.
+**Auto-test** : `KEY[1]` enfoncée au boot → bypass SD/UART/Flash → boucle auto-test caméra (capture 640×480 → compte pixels gris>128 → HEX0-3) jusqu'à relâchement KEY[1]. ✅ Broches D5M ajoutées au QSF. Papier noir/blanc = test rapide.
 
 UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
 
