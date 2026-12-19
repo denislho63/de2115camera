@@ -120,13 +120,20 @@ module soc_core (
     wire        dma_sram_req, dma_sram_we, dma_sram_ready;
     wire [18:0] dma_sram_addr;
     wire [15:0] dma_sram_wdata;
-    // SRAM accès CPU (mux avec DMA)
-    wire        cpu_sram_req, cpu_sram_we, cpu_sram_ready;
+    // SRAM accès CPU via pont 32 bits <-> 16 bits (2 accès sys par mot CPU)
+    wire        cpu_sram_req, cpu_sram_we;
     wire [18:0] cpu_sram_addr;
-    wire [15:0] cpu_sram_wdata, cpu_sram_rdata;
-    wire [31:0] sram_rdata;       // lu via bus (32 bits, 2 lectures 16 bits)
-    wire        sram_ready;
-    wire        sram_sys_ready;  // sortie brute de sram_interface
+    wire [15:0] cpu_sram_wdata;
+    wire [31:0] sram_rdata;       // mot 32 bits assemblé {hi, lo}
+    wire        sram_ready;       // pulse fin d'accès 32 bits (vers bus_ready)
+    wire        sram_sys_ready;   // sortie brute de sram_interface (ack 16 bits)
+    wire [15:0] sram_sys_rdata;   // donnée 16 bits brute de sram_interface
+    reg  [2:0]  sram_br_st;       // 0=IDLE 1=LO 2=GAP 3=HI 4=DONE
+    reg  [18:0] sram_br_base;
+    reg         sram_br_we;
+    reg  [15:0] sram_br_wlo, sram_br_whi;
+    reg  [15:0] sram_br_rlo, sram_br_rhi;
+    reg         sram_br_done;
 
     // Flash
     wire        flash_ready;
@@ -266,23 +273,60 @@ module soc_core (
         .sys_wdata(cpu_sram_req ? cpu_sram_wdata : dma_sram_wdata),
         .sys_we(cpu_sram_req ? cpu_sram_we : dma_sram_we),
         .sys_ready(sram_sys_ready),
-        .sys_rdata(cpu_sram_rdata),
+        .sys_rdata(sram_sys_rdata),
         .SRAM_ADDR(SRAM_ADDR), .SRAM_DQ(SRAM_DQ),
         .SRAM_CE_N(SRAM_CE_N), .SRAM_OE_N(SRAM_OE_N), .SRAM_WE_N(SRAM_WE_N),
         .SRAM_LB_N(SRAM_LB_N), .SRAM_UB_N(SRAM_UB_N));
 
-    // Connexion bus CPU → SRAM (accès 16 bits, bus 32 bits = 2 mots SRAM par mot CPU)
-    assign cpu_sram_req  = bus_req && sel_sram;
-    assign cpu_sram_addr = bus_addr[19:1];       // adresse en mots de 16 bits
-    assign cpu_sram_we   = |bus_wstrb;
-    assign cpu_sram_wdata= bus_wdata[15:0];     // partie basse (mot pair)
+    // Pont CPU 32 bits → SRAM 16 bits : un mot CPU = 2 mots SRAM (bus_addr[19:1] et +1).
+    // FSM sur clk_cpu : IDLE → LO → HI → impulsion sram_ready (bus_ready pour sel_sram).
+    assign cpu_sram_req   = (sram_br_st == 3'd1) || (sram_br_st == 3'd3);
+    assign cpu_sram_addr  = (sram_br_st == 3'd3) ? (sram_br_base + 19'd1) : sram_br_base;
+    assign cpu_sram_we    = sram_br_we;
+    assign cpu_sram_wdata = (sram_br_st == 3'd3) ? sram_br_whi : sram_br_wlo;
+    assign sram_rdata     = {sram_br_rhi, sram_br_rlo};
+    assign sram_ready     = (sram_br_st == 3'd4);   // état DONE = 1 cycle
+    assign dma_sram_ready = sram_sys_ready && (sram_br_st == 3'd0);
 
-    // Lecture SRAM : le bus est 32 bits, la SRAM 16 bits → on retourne la partie basse
-    // (pour un test simple, le CPU lira/écrit mot 16 bits dans les 16 bits bas)
-    assign sram_rdata = {16'h0, cpu_sram_rdata};
-    assign sram_ready = sram_sys_ready;
-    assign cpu_sram_ready = sram_sys_ready;
-    assign dma_sram_ready = sram_sys_ready;
+    always @(posedge clk_cpu or negedge rstn) begin
+        if (!rstn) begin
+            sram_br_st <= 3'd0; sram_br_base <= 0; sram_br_we <= 0;
+            sram_br_wlo <= 0; sram_br_whi <= 0;
+            sram_br_rlo <= 0; sram_br_rhi <= 0; sram_br_done <= 0;
+        end else begin
+            case (sram_br_st)
+                3'd0: begin // IDLE : démarre sur nouvelle requête CPU SRAM
+                    if (!bus_req) sram_br_done <= 0;
+                    if (bus_req && sel_sram && !sram_br_done) begin
+                        sram_br_base <= bus_addr[19:1];
+                        sram_br_we   <= |bus_wstrb;
+                        sram_br_wlo  <= bus_wdata[15:0];
+                        sram_br_whi  <= bus_wdata[31:16];
+                        sram_br_st   <= 3'd1;
+                    end
+                end
+                3'd1: begin // accès mot bas (16 bits)
+                    if (sram_sys_ready) begin
+                        sram_br_rlo <= sram_sys_rdata;
+                        sram_br_st  <= 3'd2;   // GAP : relâche sys_req 1 cycle
+                    end
+                end
+                3'd2: begin // GAP : front montant de sys_req pour le mot haut
+                    sram_br_st <= 3'd3;
+                end
+                3'd3: begin // accès mot haut (16 bits)
+                    if (sram_sys_ready) begin
+                        sram_br_rhi <= sram_sys_rdata;
+                        sram_br_st  <= 3'd4;
+                        sram_br_done <= 1;
+                    end
+                end
+                3'd4: begin // DONE : impulsion bus_ready d'un cycle, retour IDLE
+                    sram_br_st <= 3'd0;
+                end
+            endcase
+        end
+    end
 
     // ---- Flash externe 16 Mo (fallback boot) ----
     flash_reader u_flash (.clk(clk_cpu), .rstn(rstn),
@@ -457,7 +501,7 @@ module soc_core (
     assign bus_rdata = bus_rdata_mux;
     // bus_ready: 1 pour les périphériques rapides (BRAM, registres),
     // sram_sys_ready pour la SRAM, sdram_ready pour la SDRAM, flash_ready pour la flash
-    assign bus_ready = sel_sram  ? sram_sys_ready :
+    assign bus_ready = sel_sram  ? sram_ready :
                        sel_sdram ? sdram_ready    :
                        sel_flash ? flash_ready    : 1'b1;
 
