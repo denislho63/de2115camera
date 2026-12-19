@@ -107,7 +107,12 @@ mem_sram_ok:
     # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)
 mem_sdram_ok:
 
-    # ---- Tentative SD card ----
+    # ---- Tentative SD card (si SW[0]=1) ----
+    li   t0, 0x20000010        # REG_SW dans hmi_periph
+    lw   t1, 0(t0)
+    andi t1, t1, 1             # SW[0]
+    beqz t1, boot_no_sd        # SW[0]=0 → pas de SD, mode UART direct
+
     call sd_init
     # sd_init retourne a0 = 1 si OK, 0 si pas de carte
     beqz a0, boot_no_sd        # pas de SD → fallback UART
