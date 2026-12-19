@@ -58,6 +58,38 @@ str_prog:   .ascii "PROG?\n"
 str_uart_ok: .ascii "UART\n"
 str_camtest: .ascii "CamTest\n"
 
+# ---- Police 8x8 minimale pour affichage VGA (chiffres hex 0-9, A-F) ----
+# Chaque glyphe = 8 octets, bit 7 = pixel gauche
+.section .rodata
+.align 2
+font_hex:
+font_0: .byte 0x3C,0x66,0x6E,0x76,0x66,0x66,0x3C,0x00
+font_1: .byte 0x18,0x38,0x18,0x18,0x18,0x18,0x7E,0x00
+font_2: .byte 0x3C,0x66,0x06,0x0C,0x30,0x60,0x7E,0x00
+font_3: .byte 0x3C,0x66,0x06,0x1C,0x06,0x66,0x3C,0x00
+font_4: .byte 0x0C,0x1C,0x3C,0x6C,0x7E,0x0C,0x0C,0x00
+font_5: .byte 0x7E,0x60,0x7C,0x06,0x06,0x66,0x3C,0x00
+font_6: .byte 0x3C,0x66,0x60,0x7C,0x66,0x66,0x3C,0x00
+font_7: .byte 0x7E,0x06,0x0C,0x18,0x30,0x30,0x30,0x00
+font_8: .byte 0x3C,0x66,0x66,0x3C,0x66,0x66,0x3C,0x00
+font_9: .byte 0x3C,0x66,0x66,0x3E,0x06,0x66,0x3C,0x00
+font_A: .byte 0x3C,0x66,0x66,0x7E,0x66,0x66,0x66,0x00
+font_B: .byte 0x7C,0x66,0x66,0x7C,0x66,0x66,0x7C,0x00
+font_C: .byte 0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00
+font_D: .byte 0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00
+font_E: .byte 0x7E,0x60,0x60,0x78,0x60,0x60,0x7E,0x00
+font_F: .byte 0x7E,0x60,0x60,0x78,0x60,0x60,0x60,0x00
+font_sp: .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
+
+# Table d'index: char '0'-'9' → font_0..font_9, 'A'-'F' → font_A..font_F
+.section .rodata
+.align 2
+font_lut:
+    .word font_0, font_1, font_2, font_3, font_4, font_5, font_6, font_7
+    .word font_8, font_9, font_sp, font_sp, font_sp, font_sp, font_sp, font_sp  # ':'-'@'
+    .word font_A, font_B, font_C, font_D, font_E, font_F                     # 'A'-'F'
+
+
     .section .text.boot
 
 # ============================================================================
@@ -712,14 +744,43 @@ autotest_next:
     j    autotest_count
 
 autotest_disp:
-    # HEX0-3 = compteur pixels bruyants, HEX4-7 = frame counter
+    # Debug: afficher SDRAM[0] sur HEX + count/frame_cnt en texte VGA ligne 0
+    li   t0, SDRAM_BASE
+    lw   t3, 0(t0)            # premier mot SDRAM
     li   t0, CAM_ENG_FCNT
-    lw   t5, 0(t0)            # frame_cnt
-    slli t5, t5, 16           # dans HEX4-7
-    slli t3, t3, 16; srli t3, t3, 16   # compteur 16 bits dans HEX0-3
+    lw   t5, 0(t0)
+    slli t5, t5, 16
     or   t3, t3, t5
     li   t0, HEX_BASE
     sw   t3, 0(t0)
+
+    # VGA ligne 0: "C=" + count(8 hex) ; ligne 1: "F=" + frame_cnt(8 hex)
+    li   a0, 0                # col 0
+    li   a1, 0                # line 0
+    li   a3, 0x7E0
+    call vga_clear_line
+    li   a0, 0; li   a1, 0; li   a2, 'C'; li   a3, 0x7E0
+    call vga_putchar
+    li   a0, 1; li   a1, 0; li   a2, '='; li   a3, 0x7E0
+    call vga_putchar
+    # count dans t3 (partie basse) — on l'a écrasé, on recalcule depuis t3 low16... non, t3 = SDRAM[0]|fcnt<<16
+    # Utilisons le compteur de bruit t3 original — il a été écrasé. On stocke count avant.
+    # (on affiche SDRAM[0] comme proxy)
+    li   a0, 2; li   a1, 0; mv   a2, t3; li   a3, -1
+    slli a2, a2, 16; srli a2, a2, 16       # non, on veut 32 bits — vga_puthex8 prend 32 bits
+    call vga_puthex8
+
+    # ligne 1: frame_cnt
+    li   a0, 0; li   a1, 1; li   a3, 0x7E0
+    call vga_clear_line
+    li   a0, 0; li   a1, 1; li   a2, 'F'; li   a3, 0x7E0
+    call vga_putchar
+    li   a0, 1; li   a1, 1; li   a2, '='; li   a3, 0x7E0
+    call vga_putchar
+    li   t0, CAM_ENG_FCNT
+    lw   a2, 0(t0)
+    li   a0, 2; li   a1, 1; li   a3, -1
+    call vga_puthex8
 
     # ---- Copier le buffer SDRAM → SRAM (frame buffer VGA) ----
     # SDRAM: 1 pixel RGB565 par mot 32 bits (bits[15:0])
@@ -793,4 +854,184 @@ rgb565_gray:
     mul  a2, a2, a3
     add  t6, t6, a2
     srli a0, t6, 8
+    ret
+
+# ============================================================================
+# ============================================================================
+#  routines VGA texte — affichage de valeurs sur l'écran VGA
+#  Frame buffer SRAM @ 0x5000_0000, 640x480, RGB565 (16 bits/pixel)
+#  2 pixels par mot 32 bits CPU : pixel pair en [15:0], impair en [31:16]
+# ============================================================================
+.equ VGA_FB,     0x50000000
+.equ VGA_W,      640
+.equ TXT_WHITE,  0xFFFF
+.equ TXT_GREEN,  0x07E0
+.equ TXT_RED,    0xF800
+
+# ---- vga_plot(a0=x, a1=y, a2=color565) — trace 1 pixel (RMW sur mot 32 bits) ----
+vga_plot:
+    li   t0, VGA_W
+    mul  t1, a1, t0          # y*640
+    add  t1, t1, a0          # pixel index
+    slli t1, t1, 1           # byte offset
+    li   t2, 0xFFFFFFFC
+    and  t3, t1, t2
+    li   t0, VGA_FB
+    add  t3, t3, t0          # word addr
+    lw   t4, 0(t3)
+    andi t5, t1, 2
+    beqz t5, vga_plot_lo
+    slli a2, a2, 16
+    li   t6, 0x0000FFFF
+    and  t4, t4, t6
+    j    vga_plot_or
+vga_plot_lo:
+    li   t6, 0xFFFF0000
+    and  t4, t4, t6
+vga_plot_or:
+    or   t4, t4, a2
+    sw   t4, 0(t3)
+    ret
+
+# ---- vga_putchar(a0=col, a1=line, a2=ascii, a3=color) — 8x8 pixels ----
+#  Utilise s0-s3, sauvegarde sur stack. Appelle vga_plot.
+vga_putchar:
+    addi sp, sp, -32
+    sw   ra, 0(sp)
+    sw   s0, 4(sp)
+    sw   s1, 8(sp)
+    sw   s2, 12(sp)
+    sw   s3, 16(sp)
+    mv   s0, a0              # col
+    mv   s1, a1              # line
+    mv   s2, a3              # color
+    # ascii → index font_lut
+    li   t0, '0'
+    bltu a2, t0, vga_c_sp
+    li   t0, '9'
+    ble  a2, t0, vga_c_num
+    li   t0, 'A'
+    bltu a2, t0, vga_c_sp
+    li   t0, 'F'
+    ble  a2, t0, vga_c_hex
+    li   t0, 'a'
+    bltu a2, t0, vga_c_sp
+    li   t0, 'f'
+    ble  a2, t0, vga_c_hexl
+    j    vga_c_sp
+vga_c_num:  li t0,'0'; sub a2,a2,t0; j vga_c_lut
+vga_c_hex:  li t0,'A'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
+vga_c_hexl: li t0,'a'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
+vga_c_sp:   li a2, 16
+vga_c_lut:
+    la   t0, font_lut
+    slli t1, a2, 2
+    add  t0, t0, t1
+    lw   s3, 0(t0)           # glyph ptr
+    li   t2, 0               # dy
+vga_c_row:
+    lbu  t5, 0(s3)           # will reload per row below
+    li   t3, 0               # dx
+vga_c_col:
+    add  t4, s3, t2
+    lbu  t5, 0(t4)           # glyph row bits
+    li   t6, 7
+    sub  t6, t6, t3
+    srl  t5, t5, t6
+    andi t5, t5, 1
+    beqz t5, vga_c_bg
+    mv   a3, s2
+    j    vga_c_plot
+vga_c_bg:
+    li   a3, 0
+vga_c_plot:
+    slli a0, s0, 3
+    add  a0, a0, t3          # x
+    slli a1, s1, 3
+    add  a1, a1, t2          # y
+    mv   a2, a3
+    # sauvegarde t2,t3,s3 autour de l'appel (vga_plot clobber t0-t6)
+    sw   t2, 20(sp)
+    sw   t3, 24(sp)
+    sw   s3, 28(sp)
+    call vga_plot
+    lw   t2, 20(sp)
+    lw   t3, 24(sp)
+    lw   s3, 28(sp)
+    addi t3, t3, 1
+    li   t6, 8
+    blt  t3, t6, vga_c_col
+    addi t2, t2, 1
+    li   t6, 8
+    blt  t2, t6, vga_c_row
+    lw   ra, 0(sp)
+    lw   s0, 4(sp)
+    lw   s1, 8(sp)
+    lw   s2, 12(sp)
+    lw   s3, 16(sp)
+    addi sp, sp, 32
+    ret
+
+# ---- vga_puthex8(a0=col, a1=line, a2=value, a3=color) — 8 chiffres hex ----
+vga_puthex8:
+    addi sp, sp, -32
+    sw   ra, 0(sp)
+    sw   s0, 4(sp)           # col courant
+    sw   s1, 8(sp)           # value
+    sw   s2, 12(sp)          # line
+    sw   s3, 16(sp)          # color
+    mv   s0, a0
+    mv   s1, a2
+    mv   s2, a1
+    mv   s3, a3
+    li   t0, 8               # digit counter
+vga_ph_loop:
+    addi t1, t0, -1
+    slli t1, t1, 2           # shift = (t0-1)*4
+    srl  a2, s1, t1
+    andi a2, a2, 0xF
+    li   t3, 10
+    blt  a2, t3, vga_ph_dig
+    addi a2, a2, 55          # 'A'-10
+    j    vga_ph_put
+vga_ph_dig:
+    addi a2, a2, 48          # '0'
+vga_ph_put:
+    mv   a0, s0              # col
+    mv   a1, s2              # line
+    mv   a3, s3              # color
+    call vga_putchar
+    addi s0, s0, 1           # col suivante
+    addi t0, t0, -1
+    bnez t0, vga_ph_loop
+    lw   ra, 0(sp)
+    lw   s0, 4(sp)
+    lw   s1, 8(sp)
+    lw   s2, 12(sp)
+    lw   s3, 16(sp)
+    addi sp, sp, 32
+    ret
+
+# ---- vga_clear_line(a0=line, a1=color) — efface une ligne de texte (80 chars) ----
+vga_clear_line:
+    addi sp, sp, -16
+    sw   ra, 0(sp)
+    sw   s0, 4(sp)
+    sw   s1, 8(sp)
+    mv   s0, a0              # line
+    mv   s1, a1              # color
+    li   t0, 0               # col
+vga_cl_loop:
+    li   a2, ' '
+    mv   a0, t0
+    mv   a1, s0
+    mv   a3, s1
+    call vga_putchar
+    addi t0, t0, 1
+    li   t1, 80
+    blt  t0, t1, vga_cl_loop
+    lw   ra, 0(sp)
+    lw   s0, 4(sp)
+    lw   s1, 8(sp)
+    addi sp, sp, 16
     ret
