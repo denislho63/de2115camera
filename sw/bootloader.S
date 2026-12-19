@@ -76,6 +76,33 @@ _start:
     la   a0, str_riscv
     call uart_puts
 
+    # ---- Test mémoire BRAM (interne) ----
+    call test_bram              # a0 = 0 si OK, 1 si erreur
+    beqz a0, mem_bram_ok
+    li   a0, 0xE              # Erreur BRAM → affiche 'E'
+    call hex_show
+    call delay_1s
+    j    boot_error
+mem_bram_ok:
+
+    # ---- Test mémoire SRAM (0x5000_0000) ----
+    call test_sram              # a0 = 0 si OK, 1 si erreur
+    beqz a0, mem_sram_ok
+    li   a0, 0xA              # Erreur SRAM → affiche 'A'
+    call hex_show
+    call delay_1s
+    j    boot_error
+mem_sram_ok:
+
+    # ---- Test mémoire SDRAM (0x1000_0000) ----
+    call test_sdram             # a0 = 0 si OK, 1 si erreur
+    beqz a0, mem_sdram_ok
+    li   a0, 0xD              # Erreur SDRAM → affiche 'D'
+    call hex_show
+    call delay_1s
+    # SDRAM en erreur → on continue quand même (peut-être pas encore initialisée)
+mem_sdram_ok:
+
     # ---- Tentative SD card ----
     call sd_init
     # sd_init retourne a0 = 1 si OK, 0 si pas de carte
@@ -354,4 +381,57 @@ delay_1s_loop:
     addi t0, t0, -1
     j    delay_1s_loop
 delay_1s_done:
+    ret
+
+# ============================================================================
+#  test_bram() — teste la BRAM interne (0x0000_1000 .. 0x0000_7000)
+#  Écrit un pattern, relit, vérifie. Retourne a0 = 0 si OK, 1 si erreur.
+# ============================================================================
+.equ TEST_PATTERN, 0xA5A5A5A5
+test_bram:
+    li   t0, 0x00001000        # adresse de test (loin du code)
+    li   t1, TEST_PATTERN
+    sw   t1, 0(t0)
+    lw   t2, 0(t0)
+    bne  t1, t2, test_bram_err
+    li   a0, 0
+    ret
+test_bram_err:
+    li   a0, 1
+    ret
+
+# ============================================================================
+#  test_sram() — teste la SRAM externe (0x5000_0000)
+#  Retourne a0 = 0 si OK, 1 si erreur.
+# ============================================================================
+.equ SRAM_BASE, 0x50000000
+test_sram:
+    li   t0, SRAM_BASE
+    li   t1, TEST_PATTERN
+    sw   t1, 0(t0)             # écrit 16 bits bas
+    lw   t2, 0(t0)             # relit
+    li   t4, 0xFFFF
+    and  t2, t2, t4           # masque 16 bits
+    li   t3, 0xA5A5
+    bne  t2, t3, test_sram_err
+    li   a0, 0
+    ret
+test_sram_err:
+    li   a0, 1
+    ret
+
+# ============================================================================
+#  test_sdram() — teste la SDRAM externe (0x1000_0000)
+#  Retourne a0 = 0 si OK, 1 si erreur.
+# ============================================================================
+test_sdram:
+    li   t0, SDRAM_BASE
+    li   t1, TEST_PATTERN
+    sw   t1, 0(t0)
+    lw   t2, 0(t0)
+    bne  t1, t2, test_sdram_err
+    li   a0, 0
+    ret
+test_sdram_err:
+    li   a0, 1
     ret

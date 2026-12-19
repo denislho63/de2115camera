@@ -98,7 +98,7 @@ module soc_core (
     wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
          sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
     wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
-    wire sel_uart_sys, sel_cam;
+    wire sel_uart_sys, sel_cam, sel_sram;
 
     // BRAM
     wire [31:0] bram_rdata, bram_blk_rdata;
@@ -114,6 +114,13 @@ module soc_core (
     wire        dma_sram_req, dma_sram_we, dma_sram_ready;
     wire [18:0] dma_sram_addr;
     wire [15:0] dma_sram_wdata;
+    // SRAM accès CPU (mux avec DMA)
+    wire        cpu_sram_req, cpu_sram_we, cpu_sram_ready;
+    wire [18:0] cpu_sram_addr;
+    wire [15:0] cpu_sram_wdata, cpu_sram_rdata;
+    wire [31:0] sram_rdata;       // lu via bus (32 bits, 2 lectures 16 bits)
+    wire        sram_ready;
+    wire        sram_sys_ready;  // sortie brute de sram_interface
 
     // IRQ
     wire [31:0] irq_rdata;
@@ -184,6 +191,7 @@ module soc_core (
     assign sel_uart_sys= (bus_addr >= 32'h2000_0300 && bus_addr < 32'h2000_0310);
     assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
     assign sel_cam     = (bus_addr >= 32'h2000_0700 && bus_addr < 32'h2000_0800);
+    assign sel_sram    = (bus_addr >= 32'h5000_0000 && bus_addr < 32'h5010_0000);  // SRAM 1 Mo
 
     // ---- BRAM 32 KB ----
     bram_32k u_bram (.clk(clk_cpu), .we(bus_req && sel_bram && |bus_wstrb),
@@ -228,11 +236,29 @@ module soc_core (
 
     sram_interface u_sram (.clk_vga(vga_clk), .clk_sys(clk_cpu), .rstn(rstn),
         .vga_addr(vga_fb_addr), .vga_data(vga_fb_data), .vga_data_valid(vga_fb_valid),
-        .sys_req(dma_sram_req), .sys_addr(dma_sram_addr), .sys_wdata(dma_sram_wdata),
-        .sys_we(dma_sram_we), .sys_ready(dma_sram_ready), .sys_rdata(),
+        // Port sys muxé : CPU (sel_sram) prioritaire sur DMA VGA
+        .sys_req(cpu_sram_req | dma_sram_req),
+        .sys_addr(cpu_sram_req ? cpu_sram_addr : dma_sram_addr),
+        .sys_wdata(cpu_sram_req ? cpu_sram_wdata : dma_sram_wdata),
+        .sys_we(cpu_sram_req ? cpu_sram_we : dma_sram_we),
+        .sys_ready(sram_sys_ready),
+        .sys_rdata(cpu_sram_rdata),
         .SRAM_ADDR(SRAM_ADDR), .SRAM_DQ(SRAM_DQ),
         .SRAM_CE_N(SRAM_CE_N), .SRAM_OE_N(SRAM_OE_N), .SRAM_WE_N(SRAM_WE_N),
         .SRAM_LB_N(SRAM_LB_N), .SRAM_UB_N(SRAM_UB_N));
+
+    // Connexion bus CPU → SRAM (accès 16 bits, bus 32 bits = 2 mots SRAM par mot CPU)
+    assign cpu_sram_req  = bus_req && sel_sram;
+    assign cpu_sram_addr = bus_addr[19:1];       // adresse en mots de 16 bits
+    assign cpu_sram_we   = |bus_wstrb;
+    assign cpu_sram_wdata= bus_wdata[15:0];     // partie basse (mot pair)
+
+    // Lecture SRAM : le bus est 32 bits, la SRAM 16 bits → on retourne la partie basse
+    // (pour un test simple, le CPU lira/écrit mot 16 bits dans les 16 bits bas)
+    assign sram_rdata = {16'h0, cpu_sram_rdata};
+    assign sram_ready = sram_sys_ready;
+    assign cpu_sram_ready = sram_sys_ready;
+    assign dma_sram_ready = sram_sys_ready;
 
     // ---- DMA engine + DMA VGA ----
     dma_engine u_dma (.clk(clk_cpu), .rstn(rstn),
@@ -355,6 +381,7 @@ module soc_core (
             sel_bram:      bus_rdata_mux = bram_rdata;
             sel_bram_blk:  bus_rdata_mux = bram_blk_rdata;
             sel_sdram:     bus_rdata_mux = sdram_rdata;
+            sel_sram:      bus_rdata_mux = sram_rdata;
             sel_hmi:       bus_rdata_mux = hmi_rdata;
             sel_lcd:       bus_rdata_mux = lcd_rdata;
             sel_uart:      bus_rdata_mux = uart_app_rdata;
