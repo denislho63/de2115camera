@@ -660,38 +660,44 @@ test_sdram_err:
     li   a0, 1
     ret
 
-# ---- vga_tag_hex8(a0=line, a1=tag, a2=value) — affiche "X=vvvvvvvv" (tag vert, valeur blanche) ----
+# ---- vga_tag_hex8(a0=line, a1=tag, a2=value) — affiche "X=vvvvvvvv" via vga_puts ----
+# Construit la chaîne dans un buffer sur la stack, puis un seul vga_puts (chemin fiable).
 vga_tag_hex8:
     addi sp, sp, -24
     sw   ra, 0(sp)
     sw   s0, 4(sp)
-    sw   s1, 8(sp)
-    sw   s2, 12(sp)
     mv   s0, a0              # line
-    mv   s1, a2              # value
-    mv   s2, a1              # tag
-    mv   a0, s0
-    li   a1, 0                # fond noir
-    call vga_clear_line      # vga_clear_line(a0=line, a1=color)
+    mv   t0, sp              # buf = sp
+    sb   a1, 0(t0)           # buf[0] = tag
+    li   t1, '='
+    sb   t1, 1(t0)           # buf[1] = '='
+    li   t2, 8                # 8 chiffres hex
+    mv   t3, a2              # value
+vga_th_loop:
+    addi t2, t2, -1
+    slli t4, t2, 2
+    srl  t5, t3, t4
+    andi t5, t5, 0xF
+    li   t6, 10
+    blt  t5, t6, vga_th_dig
+    addi t5, t5, 55          # 'A'-10
+    j    vga_th_store
+vga_th_dig:
+    addi t5, t5, 48          # '0'
+vga_th_store:
+    addi t6, t2, 2
+    add  t6, t0, t6
+    sb   t5, 0(t6)           # buf[2+i]
+    bnez t2, vga_th_loop
+    sb   zero, 10(t0)        # NUL
+    # vga_puts(a0=col=0, a1=line, a2=buf, a3=blanc)
+    mv   a2, t0
+    mv   a1, s0
     li   a0, 0
-    mv   a1, s0
-    mv   a2, s2              # tag
-    li   a3, 0xFFFF          # blanc
-    call vga_putchar         # col 0 = tag
-    li   a0, 1
-    mv   a1, s0
-    li   a2, '='
-    li   a3, 0xFFFF          # blanc
-    call vga_putchar         # col 1 = '='
-    li   a0, 2
-    mv   a1, s0
-    mv   a2, s1              # value
-    li   a3, 0x7E0           # vert
-    call vga_puthex8         # col 2..9 = valeur 8 hex
+    li   a3, 0xFFFF
+    call vga_puts
     lw   ra, 0(sp)
     lw   s0, 4(sp)
-    lw   s1, 8(sp)
-    lw   s2, 12(sp)
     addi sp, sp, 24
     ret
 
