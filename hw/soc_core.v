@@ -73,7 +73,13 @@ module soc_core (
 
     // JTAG
     input  wire          JTAG_TCK, JTAG_TMS, JTAG_TDI, JTAG_TRST_N,
-    output wire          JTAG_TDO
+    output wire          JTAG_TDO,
+
+    // Flash externe (Intel 28F128J3, 16 Mo)
+    output wire [22:0] FL_ADDR,
+    inout  wire [7:0]  FL_DQ,
+    output wire         FL_CE_N, FL_OE_N, FL_WE_N, FL_RST_N, FL_WP_N,
+    input  wire         FL_RY
 );
 
     //=======================================================
@@ -98,7 +104,7 @@ module soc_core (
     wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
          sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
     wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
-    wire sel_uart_sys, sel_cam, sel_sram;
+    wire sel_uart_sys, sel_cam, sel_sram, sel_flash;
 
     // BRAM
     wire [31:0] bram_rdata, bram_blk_rdata;
@@ -121,6 +127,10 @@ module soc_core (
     wire [31:0] sram_rdata;       // lu via bus (32 bits, 2 lectures 16 bits)
     wire        sram_ready;
     wire        sram_sys_ready;  // sortie brute de sram_interface
+
+    // Flash
+    wire        flash_ready;
+    wire [31:0] flash_rdata;
 
     // IRQ
     wire [31:0] irq_rdata;
@@ -192,6 +202,7 @@ module soc_core (
     assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
     assign sel_cam     = (bus_addr >= 32'h2000_0700 && bus_addr < 32'h2000_0800);
     assign sel_sram    = (bus_addr >= 32'h5000_0000 && bus_addr < 32'h5010_0000);  // SRAM 1 Mo
+    assign sel_flash   = (bus_addr >= 32'h6000_0000 && bus_addr < 32'h6100_0000);  // Flash 16 Mo
 
     // ---- BRAM 32 KB ----
     bram_32k u_bram (.clk(clk_cpu), .we(bus_req && sel_bram && |bus_wstrb),
@@ -259,6 +270,14 @@ module soc_core (
     assign sram_ready = sram_sys_ready;
     assign cpu_sram_ready = sram_sys_ready;
     assign dma_sram_ready = sram_sys_ready;
+
+    // ---- Flash externe 16 Mo (fallback boot) ----
+    flash_reader u_flash (.clk(clk_cpu), .rstn(rstn),
+        .req(bus_req && sel_flash), .addr(bus_addr),
+        .ready(flash_ready), .rdata(flash_rdata),
+        .FL_ADDR(FL_ADDR), .FL_DQ(FL_DQ),
+        .FL_CE_N(FL_CE_N), .FL_OE_N(FL_OE_N), .FL_WE_N(FL_WE_N),
+        .FL_RST_N(FL_RST_N), .FL_WP_N(FL_WP_N), .FL_RY(FL_RY));
 
     // ---- DMA engine + DMA VGA ----
     dma_engine u_dma (.clk(clk_cpu), .rstn(rstn),
@@ -382,6 +401,7 @@ module soc_core (
             sel_bram_blk:  bus_rdata_mux = bram_blk_rdata;
             sel_sdram:     bus_rdata_mux = sdram_rdata;
             sel_sram:      bus_rdata_mux = sram_rdata;
+            sel_flash:     bus_rdata_mux = flash_rdata;
             sel_hmi:       bus_rdata_mux = hmi_rdata;
             sel_lcd:       bus_rdata_mux = lcd_rdata;
             sel_uart:      bus_rdata_mux = uart_app_rdata;
@@ -401,9 +421,10 @@ module soc_core (
     end
     assign bus_rdata = bus_rdata_mux;
     // bus_ready: 1 pour les périphériques rapides (BRAM, registres),
-    // sram_sys_ready pour la SRAM, sdram_ready pour la SDRAM (lentes)
+    // sram_sys_ready pour la SRAM, sdram_ready pour la SDRAM, flash_ready pour la flash
     assign bus_ready = sel_sram  ? sram_sys_ready :
-                       sel_sdram ? sdram_ready    : 1'b1;
+                       sel_sdram ? sdram_ready    :
+                       sel_flash ? flash_ready    : 1'b1;
 
 endmodule
 `default_nettype wire

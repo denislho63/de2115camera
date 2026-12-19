@@ -273,7 +273,10 @@ module DE2115camera(
         .D5M_RESET_N(D5M_RESET_N), .D5M_SCLK(D5M_SCLK),
         .D5M_SDATA(D5M_SDATA), .D5M_TRIGGER(D5M_TRIGGER),
         .JTAG_TCK(JTAG_TCK), .JTAG_TMS(JTAG_TMS), .JTAG_TDI(JTAG_TDI),
-        .JTAG_TDO(JTAG_TDO), .JTAG_TRST_N(JTAG_TRST_N)
+        .JTAG_TDO(JTAG_TDO), .JTAG_TRST_N(JTAG_TRST_N),
+        .FL_ADDR(FL_ADDR), .FL_DQ(FL_DQ),
+        .FL_CE_N(FL_CE_N), .FL_OE_N(FL_OE_N), .FL_WE_N(FL_WE_N),
+        .FL_RST_N(FL_RST_N), .FL_WP_N(FL_WP_N), .FL_RY(FL_RY)
     );
 
     // ---- Pass-through stubs pour ports non utilisés ----
@@ -288,7 +291,7 @@ module DE2115camera(
     assign ENET0_TX_EN = ENET0_RX_DV; assign ENET1_TX_EN = ENET1_RX_DV;
     assign ENET0_TX_ER = ENET0_TX_CLK; assign ENET1_TX_ER = ENET1_TX_CLK;
     assign TD_RESET_N = TD_VS;
-    assign FL_RST_N = resetn; assign FL_WP_N = 1'b1;
+    // Flash pins gérés par soc_core (flash_reader), on retire les stubs
     assign HSMC_TX_D_P = HSMC_RX_D_P;
     assign HSMC_CLKOUT_P1 = HSMC_CLKIN_P1; assign HSMC_CLKOUT_P2 = HSMC_CLKIN_P2;
     assign HSMC_CLKOUT0 = HSMC_CLKIN0;

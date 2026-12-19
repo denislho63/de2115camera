@@ -136,7 +136,7 @@ mem_sdram_ok:
     j    find_and_jump
 
 # ============================================================================
-#  Pas de SD card → fallback UART "PROG?"
+#  Pas de SD card → fallback UART "PROG?" avec timeout 2s → flash
 # ============================================================================
 boot_no_sd:
     li   a0, 3                  # Étape 3 : Chargement par UART
@@ -145,13 +145,90 @@ boot_no_sd:
     la   a0, str_prog           # "PROG?\n"
     call uart_puts
 
-    # Attendre le 1er octet sur UART
-    call uart_getc              # a0 = octet reçu
+    # Attendre le 1er octet sur UART avec timeout 2 secondes
+    call uart_getc_timeout      # a0 = octet reçu, ou 0 si timeout
     li   t0, '#'
     beq  a0, t0, boot_uart_prog # si '#' → mode programmation UART
 
-    # Sinon → reset (retour au début)
-    j    _start                 # reset logiciel
+    # Timeout ou mauvais octet → essayer la flash (étape 4)
+    j    boot_flash
+
+# ============================================================================
+#  Fallback flash : chercher le marqueur en flash, copier → SDRAM, jump
+# ============================================================================
+.equ FLASH_BASE, 0x60000000
+boot_flash:
+    li   a0, 4                  # Étape 4 : Chargement Flash
+    call hex_show
+    call delay_1s
+
+    # Chercher le marqueur en flash (0x6000_0000 .. 0x6000_FFFF, 64 Ko)
+    li   a0, FLASH_BASE
+    li   a1, FLASH_BASE + 0x10000 - MARKER_LEN
+    la   a2, marker
+    call find_marker
+    beqz a0, boot_flash_fail    # marqueur non trouvé en flash
+
+    # Marqueur trouvé à l'adresse a0 en flash → copier 64 Ko → SDRAM
+    li   a1, MARKER_LEN
+    add  a1, a0, a1             # src = marker_end (flash)
+    li   a2, SDRAM_BASE         # dst = SDRAM
+    li   a4, LOAD_SIZE_UART     # 64 Ko
+    mv   a0, a2                 # dst
+    call flash_to_sdram         # copier flash → SDRAM
+
+    la   a0, str_jump
+    call uart_puts
+
+    li   a0, 5                  # Étape 5 : Jump to application
+    call hex_show
+    call delay_1s
+
+    li   a0, SDRAM_BASE
+    jr   a0                     # SAUT !
+
+boot_flash_fail:
+    # Pas de marqueur en flash non plus → reset
+    j    _start
+
+# ============================================================================
+#  uart_getc_timeout() → a0 = octet reçu, ou 0 si timeout 2s
+# ============================================================================
+uart_getc_timeout:
+    li   t0, UART_STAT
+    li   t1, 100000000          # ~2 secondes à 50 MHz (2s × 50M / ~1 cycle/iter)
+uart_to_loop:
+    beqz t1, uart_to_fail
+    lw   t2, 0(t0)
+    andi t2, t2, 1              # bit0 = rx_valid
+    bnez t2, uart_to_got
+    addi t1, t1, -1
+    j    uart_to_loop
+uart_to_got:
+    li   t0, UART_DATA
+    lw   a0, 0(t0)
+    andi a0, a0, 0xFF
+    ret
+uart_to_fail:
+    li   a0, 0
+    ret
+
+# ============================================================================
+#  flash_to_sdram(a0=dst, a1=src_flash, a4=len) — copie flash → SDRAM
+# ============================================================================
+flash_to_sdram:
+    beqz a4, f2s_done
+    li   t0, 0
+f2s_loop:
+    bge  t0, a4, f2s_done
+    add  t1, a1, t0             # src flash
+    lw   t3, 0(t1)              # lit mot 32 bits en flash
+    add  t2, a0, t0             # dst SDRAM
+    sw   t3, 0(t2)              # écrit en SDRAM
+    addi t0, t0, 4
+    j    f2s_loop
+f2s_done:
+    ret
 
 # ============================================================================
 #  Mode programmation UART : recevoir marqueur + 64 Ko → SDRAM
