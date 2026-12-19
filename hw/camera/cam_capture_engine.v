@@ -145,6 +145,7 @@ module cam_capture_engine (
             sdram_wdata <= 0;
             sdram_wstrb <= 0;
         end else begin
+            dbg_pix_count <= dbg_pix_count + 1;  // free-running : prouve que l'horloge tourne
             case (state)
                 S_IDLE: begin
                     sdram_req <= 0;
