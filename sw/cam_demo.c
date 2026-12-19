@@ -13,10 +13,7 @@
  * ==========================================================================*/
 
 #include "hal/de2115_hal.h"
-
-#define DEFAULT_THRESHOLD 128
-#define CAM_W 1280
-#define CAM_H 960
+#include "hal/camera.h"
 
 int main(void) {
     uart_sys_init();
@@ -27,10 +24,10 @@ int main(void) {
     hex_write(0);
 
     /* Init caméra capture engine */
-    cam_init(CAM_W, CAM_H);
+    cam_init(CAM_DEFAULT_WIDTH, CAM_DEFAULT_HEIGHT);
     uart_sys_puts("CamInit\n");
 
-    uint8_t buf = 1;
+    uint8_t buf = CAM_BUF_1;
 
     while (1) {
         /* Capture dans le buffer courant (1 ou 2) */
@@ -42,7 +39,7 @@ int main(void) {
         uart_sys_putc('\n');
 
         /* Compte pixels bruyants (gris > 128) */
-        uint32_t noise = cam_count_noise_pixels(buf, DEFAULT_THRESHOLD);
+        uint32_t noise = cam_count_noise_pixels(buf, CAM_DEFAULT_THRESHOLD);
 
         /* Affiche sur HEX0-HEX3 (4 afficheurs, hex) */
         hex_write4((uint16_t)(noise & 0xFFFF));
@@ -52,7 +49,7 @@ int main(void) {
         uart_sys_putc('\n');
 
         /* Alterne buffer 1 ↔ 2 */
-        buf = (buf == 1) ? 2 : 1;
+        buf = (buf == CAM_BUF_1) ? CAM_BUF_2 : CAM_BUF_1;
 
         /* Petit délai entre deux captures */
         delay_ms(100);

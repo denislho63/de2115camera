@@ -145,28 +145,7 @@ bool sd_init(void);
 void sd_read_sectors(uint32_t sector, uint32_t count, uint32_t sdram_dst);
 void sd_read_to_sdram(uint32_t sector, uint32_t count, void *dst);
 
-/* ===================== Caméra D5M — capture SDRAM double buffer ===================== */
-/* Initialise le moteur de capture (résolution par défaut 1280x960) */
-void cam_init(uint16_t width, uint16_t height);
-
-/* Demande une image dans le buffer 1 ou 2 (1=buf0, 2=buf1).
- * Déclenche la capture et bloque jusqu'à frame_done.
- * Retourne l'adresse SDRAM du buffer contenant l'image. */
-uint32_t cam_request_image(uint8_t buffer_num);
-
-/* Attend que la trame en cours soit terminée (polling status) */
-void cam_wait_frame_done(void);
-
-/* Convertit un pixel RGB565 en niveau de gris 8 bits (formule luminosité) */
-uint8_t rgb565_to_gray8(uint16_t rgb565);
-
-/* Compte les pixels dont le niveau de gris > threshold dans un buffer SDRAM.
- * buffer_num: 1 ou 2. threshold: défaut 128.
- * Retourne le nombre de pixels "bruyants". */
-uint32_t cam_count_noise_pixels(uint8_t buffer_num, uint8_t threshold);
-
-/* Affiche un compteur 16 bits sur HEX0-HEX3 (4 afficheurs, en hex) */
-void hex_write4(uint16_t value);
+/* Note: les fonctions caméra sont dans camera.h (module dédié) */
 
 /* ===================== Delay ===================== */
 void delay_us(uint32_t us);                  /* ~50 MHz */

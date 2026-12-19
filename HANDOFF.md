@@ -230,7 +230,7 @@ Architecture : D5M → ccd_capture → raw2rgb (grayscale) → `cam_capture_engi
 **IRQ** : `frame_done` → IRQ ligne 23
 **SDRAM** : port caméra prioritaire sur bus CPU pendant la capture
 
-## 15. HAL Caméra (fonctions dans `sw/hal/de2115_hal.h`)
+## 15. HAL Caméra (module dédié `sw/hal/camera.h` / `camera.c`)
 
 | Fonction | Description |
 |---|---|
