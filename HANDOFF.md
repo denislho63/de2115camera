@@ -83,7 +83,8 @@ DE2_115_RISCV_PROJECT/
 | `0x2000_0400` | 128 B | IRQ controller + 4 timers | ✅ | — |
 | `0x2000_0500` | 32 B | USB device CY7C67200 | ✅ | — |
 | `0x2000_0600` | 16 B | LCD HD44780 16×2 | ✅ | — |
-| `0x2000_0700` | 256 B | Caméra D5M OV5640 | ✅ | — |
+| `0x2000_0700` | 256 B | Caméra D5M OV5640 (config + capture engine) | ✅ | IRQ frame_done |
+| `0x2000_0720` | CTRL/STATUS/W/H/BUF0/BUF1/TIMER/FRAME_CNT (capture engine) | ✅ | double buffer SDRAM |
 | `0x4000_0000` | 32 KB | 4 blocs BRAM 8KB (DMA rapide) | ✅ | — |
 | `0x5000_0000` | 1 MB | **SRAM** (frame buffer VGA + CPU) | ✅ muxé avec DMA VGA | `test_sram()` → `A` si KO |
 | `0x6000_0000` | 16 MB | **Flash** Intel 28F128J3 (fallback boot) | ✅ 4 octets/mot 32 bits | boot étape `4` |
@@ -209,7 +210,27 @@ Le `.sof` est généré dans `hw/` et copié à la racine du projet.
 - [ ] Double buffering VGA
 - [ ] CI GitHub Actions
 
-## 13. Liens utiles
+## 14. Caméra D5M (OV5640) — capture → SDRAM double buffer
+
+Architecture : D5M → ccd_capture → raw2rgb (grayscale) → `cam_capture_engine` → SDRAM
+
+| Registre | Adresse | Description |
+|---|---|---|
+| CAM_CTRL | `0x2000_0720` | bit0=start, bit1=SW trigger, bit2=timer on, bit3=GPIO trig on, bit4=single shot |
+| CAM_STATUS | `0x2000_0724` | bit0=armed, bit1=busy, bit2=frame_done, bit3=buffer_idx, bit4=GPIO level |
+| CAM_WIDTH | `0x2000_0728` | largeur (défaut 1280) |
+| CAM_HEIGHT | `0x2000_072C` | hauteur (défaut 960) |
+| CAM_BUF0 | `0x2000_0730` | adresse SDRAM buffer 0 (défaut `0x1000_0000`) |
+| CAM_BUF1 | `0x2000_0734` | adresse SDRAM buffer 1 (défaut `0x1000_0000 + W*H*2`) |
+| CAM_TIMER | `0x2000_0738` | période timer en ms |
+| CAM_FRAME_CNT | `0x2000_073C` | compteur trames (RO) |
+
+**Déclenchement** : SW (bit1 CTRL) | GPIO KEY[1] (front) | timer (ms)
+**Double buffer** : buf0/buf1 alternés, `buffer_idx` indique le dernier écrit
+**IRQ** : `frame_done` → IRQ ligne 23
+**SDRAM** : port caméra prioritaire sur bus CPU pendant la capture
+
+## 15. Liens utiles
 
 - PicoRV32 : https://github.com/YosysHQ/picorv32
 - xPack RISC-V GCC : https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack
