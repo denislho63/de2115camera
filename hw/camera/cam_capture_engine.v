@@ -123,6 +123,7 @@ module cam_capture_engine (
     reg [31:0] img_size;       // taille image en mots 32 bits
     reg frame_done_sticky;     // latch done: set à S_DONE, clear au prochain trigger
     reg armed;                 // 1 quand start_capture a été vu (armé), clear après single-shot
+    reg [31:0] dbg_pix_count;  // compteur debug pix_pulse
 
     assign buffer_status = buf_idx;
     assign frame_done_irq = frame_done_sticky;
@@ -137,6 +138,7 @@ module cam_capture_engine (
             wr_addr <= 0;
             pix_cnt <= 0;
             frame_cnt <= 0;
+            dbg_pix_count <= 0;
             frame_done_sticky <= 0;
             sdram_req <= 0;
             sdram_addr <= 0;
@@ -165,6 +167,7 @@ module cam_capture_engine (
                 end
 
                 S_CAPTURE: begin
+                    if (pix_pulse) dbg_pix_count <= dbg_pix_count + 1;
                     if (pix_pulse && pix_cnt < img_size_w) begin
                         // 1 pixel RGB565 par mot 32 bits (upper 16 bits = 0)
                         sdram_req   <= 1;
@@ -235,7 +238,7 @@ module cam_capture_engine (
                     4'hC: reg_rdata <= cam_buf0;
                     4'hD: reg_rdata <= cam_buf1;
                     4'hE: reg_rdata <= cam_timer_ms;
-                    4'hF: reg_rdata <= frame_cnt;
+                    4'hF: reg_rdata <= dbg_pix_count; // debug: pix_pulse count (frame_cnt en 0x1C write-read)
                     default: reg_rdata <= 0;
                 endcase
                 reg_ready <= 1;
