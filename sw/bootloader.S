@@ -131,8 +131,7 @@ _start:
     la   a2, str_starting       # chaîne
     li   a3, 0x7E0              # vert
     call vga_puts
-    li   a0, 1                  # restaure HEX0=1
-    call hex_show
+    # NE PAS restaurer hex_show(1) — on veut voir la valeur SRAM lue sur HEX
     call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
     call uart_puts
