@@ -220,20 +220,26 @@ module DE2115camera(
 //=======================================================
 
     wire clk_cpu, sdram_clk, dram_clk_pin, vga_clk, d5m_xclk;
+    wire pll_locked;
     wire resetn;
     wire [8:0] ledg_soc;   // LEDG venant du SoC (HMI)
     wire [17:0] ledr_soc; // LEDR venant du SoC (HMI)
 
     assign clk_cpu = CLOCK_50;
 
-    soc_pll u_pll (.inclk0(CLOCK2_50), .c0(sdram_clk), .c1(dram_clk_pin),
-                   .c2(d5m_xclk), .c3(vga_clk));
+    wire [4:0] pll_clk;
+    soc_pll u_pll (.inclk0(CLOCK2_50), .clk(pll_clk), .locked(pll_locked));
+    assign sdram_clk    = pll_clk[0];  // 100 MHz
+    assign dram_clk_pin = pll_clk[1];  // 100 MHz -3ns (DRAM_CLK)
+    assign d5m_xclk     = pll_clk[2];  // 25 MHz
+    assign vga_clk      = pll_clk[3];  // 25 MHz
 
     assign DRAM_CLK   = dram_clk_pin;
     assign VGA_CLK    = vga_clk;
     assign D5M_XCLKIN = d5m_xclk;
 
-    reset_sync u_rst (.clk(clk_cpu), .rst_n(KEY[0]), .rstn_o(resetn));
+    // Reset actif tant que KEY[0] pressé OU PLL pas locké
+    reset_sync u_rst (.clk(clk_cpu), .rst_n(KEY[0] & pll_locked), .rstn_o(resetn));
 
     // ---- Clignotant 1 Hz indépendant sur LEDG[8] (OU avec HMI) ----
     wire blink_1hz;
