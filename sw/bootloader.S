@@ -159,17 +159,25 @@ _start:
     li   a1, 'T'
     li   a2, 0x12345678
     call vga_tag_hex8
+    li   a0, 3
+    call hex_show              # HEX=3 si tag_hex8 a retourné
     # ligne 4 : putchar seul ("A=")
     li   a0, 0; li   a1, 4; li   a2, 'A'; li   a3, 0xFFFF
     call vga_putchar
     li   a0, 1; li   a1, 4; li   a2, '='; li   a3, 0xFFFF
     call vga_putchar
+    li   a0, 4
+    call hex_show              # HEX=4 si putchar a retourné
     # ligne 5 : puthex8 seul
     li   a0, 0; li   a1, 5; li   a2, 0x12345678; li   a3, 0x7E0
     call vga_puthex8
+    li   a0, 5
+    call hex_show              # HEX=5 si puthex8 a retourné
     # ligne 6 : clear_line en rouge (barre rouge si OK)
     li   a0, 6; li   a1, 0xF800
     call vga_clear_line
+    li   a0, 6
+    call hex_show              # HEX=6 si clear_line a retourné
     # NE PAS restaurer hex_show(1) — on veut voir la valeur SRAM lue sur HEX
     call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
@@ -774,6 +782,8 @@ autotest_i2c_done:
     la   a2, str_cam
     li   a3, 0xFFFF
     call vga_puts
+    li   a0, 7
+    call hex_show              # HEX=7 si CAP affiché
 
     # Debug: pix_count (HEX4-7, 0x20000720) + first_pixel (HEX0-3, 0x20000724)
     li   t0, 0x20000720
@@ -895,6 +905,8 @@ autotest_show:
     la   a2, str_shw
     li   a3, 0xF800
     call vga_puts
+    li   a0, 8
+    call hex_show              # HEX=8 si autotest_show atteint (écrasé ensuite par count)
     # HEX = {fcnt[15:0] en HEX4-7, count[15:0] en HEX0-3}
     li   t0, CAM_ENG_FCNT
     lw   t5, 0(t0)
