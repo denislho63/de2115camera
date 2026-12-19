@@ -61,6 +61,10 @@ str_starting: .ascii "Starting"
     .byte 0
 str_testtag: .ascii "T=12345678"
     .byte 0
+str_cam: .ascii "CAP"
+    .byte 0
+str_shw: .ascii "St"
+    .byte 0
 
 # ---- Police 8x8 minimale pour affichage VGA (chiffres hex 0-9, A-F) ----
 # Chaque glyphe = 8 octets, bit 7 = pixel gauche
@@ -764,6 +768,12 @@ autotest_i2c_done:
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
     call delay_1s
+    # Marqueur : ligne 7 "CAM" (rows 56-63, hors zone copie qui démarre row 64)
+    li   a0, 0
+    li   a1, 7
+    la   a2, str_cam
+    li   a3, 0xFFFF
+    call vga_puts
 
     # Debug: pix_count (HEX4-7, 0x20000720) + first_pixel (HEX0-3, 0x20000724)
     li   t0, 0x20000720
@@ -879,8 +889,12 @@ autotest_copy:
     j    autotest_copy
 
 autotest_show:
-    # t3 n'est plus le count ici → count a été sauvé dans s4? non : on resauvegarde.
-    # Affichage des 7 lignes de validation PAR-DESSUS l'image (lignes 0-6 = 56 px < 64 px)
+    # Marqueur "SHW" ligne 7 : prouve que autotest_show est atteint
+    li   a0, 0
+    li   a1, 7
+    la   a2, str_shw
+    li   a3, 0xF800
+    call vga_puts
     # HEX = {fcnt[15:0] en HEX4-7, count[15:0] en HEX0-3}
     li   t0, CAM_ENG_FCNT
     lw   t5, 0(t0)
