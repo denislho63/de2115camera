@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File "%SRCDIR%bin2hex.ps1" -BinFile "firmwar
 echo [4/4] Desassemblage des premieres instructions ...
 riscv-none-elf-objdump -d firmware.elf > "%TEMP%\disasm.txt"
 findstr /N "<_start>:" "%TEMP%\disasm.txt"
-more +5 "%TEMP%\disasm.txt" | head -10
+powershell -Command "Get-Content '%TEMP%\disasm.txt' | Select-Object -Skip 5 -First 10"
 
 echo ============================================
 echo  OK ! Fichiers generes :
