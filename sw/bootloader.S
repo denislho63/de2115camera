@@ -651,13 +651,27 @@ autotest_loop:
 
     # ---- Attendre frame_done (STATUS bit2=done, sticky) ----
     li   t0, CAM_ENG_STATUS
-    li   t3, 50000000         # timeout ~1s
+    li   t3, 4000000          # timeout ~0.5s
 autotest_wait:
-    beqz t3, autotest_loop    # timeout → nouvelle capture
+    beqz t3, autotest_show_fcnt   # timeout → affiche frame_cnt
     lw   t1, 0(t0)
     andi t2, t1, 4            # bit2 = done (sticky)
     addi t3, t3, -1
     beqz t2, autotest_wait    # pas encore done → attendre
+    j    autotest_count_pixels
+
+autotest_show_fcnt:
+    # Affiche le compteur de trames pour debug (montre si la caméra produit des frames)
+    li   t0, CAM_ENG_FCNT
+    lw   t3, 0(t0)
+    li   t0, HEX_BASE
+    slli t3, t3, 16           # frame_cnt dans HEX4-7
+    li   t4, 0x3
+    or   t3, t3, t4           # HEX0 = 3 (stage)
+    sw   t3, 0(t0)
+    j    autotest_loop
+
+autotest_count_pixels:
 
     # ---- Compter pixels gris > 128 dans BUF0 ----
     li   t0, SDRAM_BASE       # adresse buffer
