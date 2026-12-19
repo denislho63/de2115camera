@@ -93,11 +93,12 @@ font_sp: .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 # Table d'index étendu: 0-9, A-F, puis S,t,a,r,i,n,g à indices 17-23
 .section .rodata
 .align 2
+# Indexation utilisée par vga_putchar : 0-9 chiffres, 10-15 = A-F, 16 = espace, 17-23 = S,t,a,r,i,n,g
 font_lut:
     .word font_0, font_1, font_2, font_3, font_4, font_5, font_6, font_7
-    .word font_8, font_9, font_sp, font_sp, font_sp, font_sp, font_sp, font_sp
-    .word font_A, font_B, font_C, font_D, font_E, font_F
-    .word font_S, font_t, font_a, font_r, font_i, font_n, font_g, font_sp
+    .word font_8, font_9, font_A, font_B, font_C, font_D, font_E, font_F
+    .word font_sp
+    .word font_S, font_t, font_a, font_r, font_i, font_n, font_g
 
 
     .section .text.boot
