@@ -144,12 +144,16 @@ Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 
 **Sélection boot** : `SW[0]=1` → tentative SD, `SW[0]=0` → UART (2s) → Flash → reset.
 **Ordre de fallback** : SD → UART (2s timeout) → Flash → reset.
-**Auto-test** : `KEY[1]` enfoncée au boot → bypass SD/UART/Flash → boucle auto-test caméra (capture 640×480 → compte pixels gris>128 → HEX0-3) jusqu'à relâchement KEY[1]. ✅ Broches D5M ajoutées au QSF. Papier noir/blanc = test rapide.
+**Auto-test** : `SW[2]=1` ou `KEY[1]` enfoncée au boot → bypass SD/UART/Flash → boucle auto-test caméra (capture 640×480 → compte pixels gris>128 → HEX0-3 + VGA ligne0 `C=…`, ligne1 `F=…`) jusqu'à relâchement. ✅ Broches D5M ajoutées au QSF. Papier noir/blanc = test rapide. **VGA requis pour ce test** (affichage C=/F= + copie buffer caméra SDRAM→SRAM).
 
 UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
 
 ## 8. Tests en cours (2026-12-19)
 
+- ✅ **VGA validé** : boot = `hex 1` → `vga_clear_screen(black)` → `hex 2` (1s) → readback SRAM[0] sur HEX → `vga_puts("Starting")` vert ligne 0. 3 bugs corrigés :
+  1. `soc_core.v` : pont SRAM 32↔16 bits (un mot CPU = 2 accès sys LO+GAP+HI, impulsion `sram_ready` unique) — avant, seul le mot bas était écrit → bandes verticales 1px
+  2. `sram_interface.v` : front CDC corrigé (`req_sync[0] & ~req_sync[1]`, `ack_sync[0] & ~ack_sync[1]`) — avant, aucun accès sys ne démarrait → CPU bloqué sur 1er `sw` SRAM
+  3. `bootloader.S` : `font_lut` réindexée (0-9, A-F=10-15, sp=16, S..g=17-23)
 - ✅ CPU démarre, BRAM OK (affiche `1`)
 - ✅ `call`/`ret` OK (bus_arbiter FSM corrigé, latence BRAM gérée)
 - ✅ **test_sram() OK** — bus_arbiter attend `bus_ready`, sram_interface latch+gel VGA
