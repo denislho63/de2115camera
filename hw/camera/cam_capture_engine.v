@@ -122,6 +122,7 @@ module cam_capture_engine (
     reg [31:0] pix_cnt;        // compteur pixels dans la trame
     reg [31:0] img_size;       // taille image en mots 32 bits
     reg frame_done_sticky;     // latch done: set à S_DONE, clear au prochain trigger
+    reg armed;                 // 1 quand start_capture a été vu (armé), clear après single-shot
 
     assign buffer_status = buf_idx;
     assign frame_done_irq = frame_done_sticky;
@@ -145,7 +146,8 @@ module cam_capture_engine (
             case (state)
                 S_IDLE: begin
                     sdram_req <= 0;
-                    if (start_capture) begin
+                    if (start_capture && !armed) begin
+                        armed <= 1;
                         state <= S_ARMED;
                         buf_idx <= 0;
                     end
@@ -186,12 +188,13 @@ module cam_capture_engine (
                     sdram_req <= 0;
                     frame_done_sticky <= 1;  // latch done (sticky pour polling CPU)
                     frame_cnt <= frame_cnt + 1;
-                    // Alterne le buffer pour la prochaine capture
                     buf_idx <= ~buf_idx[0];
-                    if (single_shot || !start_capture) begin
+                    if (single_shot) begin
+                        armed <= 0;  // désarme: attend un nouveau start_capture (front)
+                        state <= S_IDLE;
+                    end else if (!start_capture) begin
                         state <= S_IDLE;
                     end else begin
-                        // Mode continu : re-arm avec le trigger suivant
                         state <= S_ARMED;
                     end
                 end

@@ -661,9 +661,11 @@ autotest_loop:
     andi t1, t1, 2            # bit1 = KEY[1] (actif bas: 0=enfoncée, 1=relâchée)
     bnez t1, autotest_done    # KEY[1] relâchée → fin auto-test
 
-    # ---- Déclencher capture (CTRL = start|single|sw_trig = 0x13) ----
+    # ---- Déclencher capture : d'abord désarme (0x10), puis arme+trigger (0x13) ----
     li   t0, CAM_ENG_CTRL
-    li   t1, 0x13
+    li   t1, 0x10             # single, start=0 → désarme
+    sw   t1, 0(t0)
+    li   t1, 0x13             # start|single|sw_trig → arme + déclenche
     sw   t1, 0(t0)
 
     # ---- Attendre frame_done (STATUS bit2=done, sticky) ----
