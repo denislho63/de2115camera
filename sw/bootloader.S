@@ -57,6 +57,8 @@ str_jump:   .ascii "Jump\n"
 str_prog:   .ascii "PROG?\n"
 str_uart_ok: .ascii "UART\n"
 str_camtest: .ascii "CamTest\n"
+str_starting: .ascii "Starting"
+    .byte 0
 
 # ---- Police 8x8 minimale pour affichage VGA (chiffres hex 0-9, A-F) ----
 # Chaque glyphe = 8 octets, bit 7 = pixel gauche
@@ -79,15 +81,23 @@ font_C: .byte 0x3C,0x66,0x60,0x60,0x60,0x66,0x3C,0x00
 font_D: .byte 0x78,0x6C,0x66,0x66,0x66,0x6C,0x78,0x00
 font_E: .byte 0x7E,0x60,0x60,0x78,0x60,0x60,0x7E,0x00
 font_F: .byte 0x7E,0x60,0x60,0x78,0x60,0x60,0x60,0x00
+font_S: .byte 0x3C,0x66,0x60,0x3C,0x06,0x66,0x3C,0x00
+font_t: .byte 0x18,0x3C,0x18,0x18,0x18,0x18,0x1C,0x00
+font_a: .byte 0x00,0x3C,0x06,0x3E,0x66,0x66,0x3E,0x00
+font_r: .byte 0x00,0x6C,0x76,0x60,0x60,0x60,0x60,0x00
+font_i: .byte 0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00
+font_n: .byte 0x00,0x6C,0x76,0x66,0x66,0x66,0x00,0x00
+font_g: .byte 0x00,0x3E,0x66,0x66,0x3E,0x06,0x3C,0x00
 font_sp: .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
 
-# Table d'index: char '0'-'9' → font_0..font_9, 'A'-'F' → font_A..font_F
+# Table d'index étendu: 0-9, A-F, puis S,t,a,r,i,n,g à indices 17-23
 .section .rodata
 .align 2
 font_lut:
     .word font_0, font_1, font_2, font_3, font_4, font_5, font_6, font_7
-    .word font_8, font_9, font_sp, font_sp, font_sp, font_sp, font_sp, font_sp  # ':'-'@'
-    .word font_A, font_B, font_C, font_D, font_E, font_F                     # 'A'-'F'
+    .word font_8, font_9, font_sp, font_sp, font_sp, font_sp, font_sp, font_sp
+    .word font_A, font_B, font_C, font_D, font_E, font_F
+    .word font_S, font_t, font_a, font_r, font_i, font_n, font_g, font_sp
 
 
     .section .text.boot
@@ -105,6 +115,15 @@ _start:
     # ---- "RiscV" : CPU démarre en ROM ----
     li   a0, 1                  # Étape 1 : RiscV démarré
     call hex_show
+    # Test VGA : efface ligne 0 + affiche "Starting" en vert
+    li   a0, 0
+    li   a1, 0
+    call vga_clear_line
+    li   a0, 0                  # col 0
+    li   a1, 0                  # line 0
+    la   a2, str_starting       # chaîne
+    li   a3, 0x7E0              # vert
+    call vga_puts
     call delay_1s              # attendre 1 seconde
     la   a0, str_riscv
     call uart_puts
@@ -918,11 +937,32 @@ vga_putchar:
     bltu a2, t0, vga_c_sp
     li   t0, 'f'
     ble  a2, t0, vga_c_hexl
+    li   t0, 'S'
+    beq  a2, t0, vga_c_S
+    li   t0, 't'
+    beq  a2, t0, vga_c_t
+    li   t0, 'a'
+    beq  a2, t0, vga_c_a
+    li   t0, 'r'
+    beq  a2, t0, vga_c_r
+    li   t0, 'i'
+    beq  a2, t0, vga_c_i
+    li   t0, 'n'
+    beq  a2, t0, vga_c_n
+    li   t0, 'g'
+    beq  a2, t0, vga_c_g
     j    vga_c_sp
 vga_c_num:  li t0,'0'; sub a2,a2,t0; j vga_c_lut
 vga_c_hex:  li t0,'A'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
 vga_c_hexl: li t0,'a'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
 vga_c_sp:   li a2, 16
+vga_c_S:    li a2, 17; j vga_c_lut
+vga_c_t:    li a2, 18; j vga_c_lut
+vga_c_a:    li a2, 19; j vga_c_lut
+vga_c_r:    li a2, 20; j vga_c_lut
+vga_c_i:    li a2, 21; j vga_c_lut
+vga_c_n:    li a2, 22; j vga_c_lut
+vga_c_g:    li a2, 23; j vga_c_lut
 vga_c_lut:
     la   t0, font_lut
     slli t1, a2, 2
@@ -1010,6 +1050,37 @@ vga_ph_put:
     lw   s2, 12(sp)
     lw   s3, 16(sp)
     addi sp, sp, 32
+    ret
+
+# ---- vga_puts(a0=col, a1=line, a2=str_ptr, a3=color) — affiche une chaîne ----
+vga_puts:
+    addi sp, sp, -24
+    sw   ra, 0(sp)
+    sw   s0, 4(sp)
+    sw   s1, 8(sp)
+    sw   s2, 12(sp)
+    sw   s3, 16(sp)
+    mv   s0, a0              # col
+    mv   s1, a1              # line
+    mv   s2, a2              # str ptr
+    mv   s3, a3              # color
+vga_ps_loop:
+    lbu  a2, 0(s2)
+    beqz a2, vga_ps_done
+    mv   a0, s0
+    mv   a1, s1
+    mv   a3, s3
+    call vga_putchar
+    addi s0, s0, 1
+    addi s2, s2, 1
+    j    vga_ps_loop
+vga_ps_done:
+    lw   ra, 0(sp)
+    lw   s0, 4(sp)
+    lw   s1, 8(sp)
+    lw   s2, 12(sp)
+    lw   s3, 16(sp)
+    addi sp, sp, 24
     ret
 
 # ---- vga_clear_line(a0=line, a1=color) — efface une ligne de texte (80 chars) ----
