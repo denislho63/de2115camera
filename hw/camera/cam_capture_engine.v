@@ -251,7 +251,7 @@ module cam_capture_engine (
                     4'hC: reg_rdata <= cam_buf0;
                     4'hD: reg_rdata <= cam_buf1;
                     4'hE: reg_rdata <= cam_timer_ms;
-                    4'hF: reg_rdata <= dbg_pix_count; // debug: pix_pulse count (frame_cnt en 0x1C write-read)
+                    4'hF: reg_rdata <= pix_cnt; // nb de pixels écrits lors de la dernière capture
                     default: reg_rdata <= 0;
                 endcase
                 reg_ready <= 1;
