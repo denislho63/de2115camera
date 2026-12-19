@@ -343,7 +343,7 @@ module soc_core (
 
     // ---- SD card ----
     sd_boot_reader u_sd (.clk(clk_cpu), .rstn(rstn),
-        .reg_sel(sel_sd), .reg_off(bus_addr[3:0]), .reg_wdata(bus_wdata),
+        .reg_sel(sel_sd), .reg_off(bus_addr[5:2]), .reg_wdata(bus_wdata),
         .reg_we(bus_req && |bus_wstrb), .reg_rdata(sd_rdata), .reg_ready(sd_ready),
         .sdram_req(), .sdram_addr(), .sdram_wdata(), .sdram_wstrb(), .sdram_ready(1),
         .SD_CLK(SD_CLK), .SD_CMD(SD_CMD), .SD_DAT0(SD_DAT[0]), .SD_DAT3(SD_DAT[3]));

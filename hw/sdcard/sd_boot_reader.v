@@ -67,20 +67,20 @@ module sd_boot_reader (
             clk_div <= clk_div + 8'd1;
             reg_ready <= 1;
 
-            // Accès registres CPU
+            // Accès registres CPU (reg_off = bus_addr[5:2], index de mot 32 bits)
             if (reg_sel && reg_we) case (reg_off)
-                4'h0: ctrl     <= reg_wdata;
-                4'h2: addr_reg <= reg_wdata;
-                4'h3: len_reg  <= reg_wdata;
-                4'h5: dst_reg  <= reg_wdata;
+                4'h0: ctrl     <= reg_wdata;   // 0x00
+                4'h2: addr_reg <= reg_wdata;   // 0x08
+                4'h4: len_reg  <= reg_wdata;   // 0x10
+                4'h5: dst_reg  <= reg_wdata;   // 0x14
             endcase
             if (reg_sel && !reg_we) case (reg_off)
-                4'h0: reg_rdata <= ctrl;
-                4'h1: reg_rdata <= stat;
-                4'h2: reg_rdata <= addr_reg;
-                4'h3: reg_rdata <= len_reg;
-                4'h4: reg_rdata <= data_out;
-                4'h5: reg_rdata <= dst_reg;
+                4'h0: reg_rdata <= ctrl;       // 0x00
+                4'h1: reg_rdata <= stat;       // 0x04
+                4'h2: reg_rdata <= addr_reg;   // 0x08
+                4'h3: reg_rdata <= len_reg;    // 0x0C
+                4'h4: reg_rdata <= {32'b0};    // 0x10 (len en write, 0 en read)
+                4'h5: reg_rdata <= dst_reg;    // 0x14
             endcase
 
             case (state)
