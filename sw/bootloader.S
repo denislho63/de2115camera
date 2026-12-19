@@ -646,16 +646,15 @@ autotest_loop:
     li   t1, 0x13
     sw   t1, 0(t0)
 
-    # ---- Attendre frame_done (STATUS bit2=done, bit1=busy) ----
+    # ---- Attendre frame_done (STATUS bit2=done, sticky) ----
     li   t0, CAM_ENG_STATUS
     li   t3, 50000000         # timeout ~1s
 autotest_wait:
     beqz t3, autotest_loop    # timeout → nouvelle capture
     lw   t1, 0(t0)
-    andi t2, t1, 6            # bits 1-2: busy|done
+    andi t2, t1, 4            # bit2 = done (sticky)
     addi t3, t3, -1
-    li   t4, 4                # done=1, busy=0 → 0b100
-    bne  t2, t4, autotest_wait
+    beqz t2, autotest_wait    # pas encore done → attendre
 
     # ---- Compter pixels gris > 128 dans BUF0 ----
     li   t0, SDRAM_BASE       # adresse buffer

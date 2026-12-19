@@ -121,9 +121,10 @@ module cam_capture_engine (
     reg [31:0] wr_addr;        // adresse SDRAM courante
     reg [31:0] pix_cnt;        // compteur pixels dans la trame
     reg [31:0] img_size;       // taille image en mots 32 bits
+    reg frame_done_sticky;     // latch done: set à S_DONE, clear au prochain trigger
 
     assign buffer_status = buf_idx;
-    assign frame_done_irq = (state == S_DONE);
+    assign frame_done_irq = frame_done_sticky;
 
     // Taille image = width × height × 2 octets / 4 = (w*h)/2 mots 32 bits
     wire [31:0] img_size_w = (cam_width * cam_height) >> 1;
@@ -135,6 +136,7 @@ module cam_capture_engine (
             wr_addr <= 0;
             pix_cnt <= 0;
             frame_cnt <= 0;
+            frame_done_sticky <= 0;
             sdram_req <= 0;
             sdram_addr <= 0;
             sdram_wdata <= 0;
@@ -153,6 +155,7 @@ module cam_capture_engine (
                     sdram_req <= 0;
                     // Attente d'un trigger
                     if (sw_trigger || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
+                        frame_done_sticky <= 0;  // clear done au nouveau trigger
                         wr_addr <= (buf_idx == 0) ? cam_buf0 : cam_buf1;
                         pix_cnt <= 0;
                         state <= S_CAPTURE;
@@ -181,6 +184,7 @@ module cam_capture_engine (
 
                 S_DONE: begin
                     sdram_req <= 0;
+                    frame_done_sticky <= 1;  // latch done (sticky pour polling CPU)
                     frame_cnt <= frame_cnt + 1;
                     // Alterne le buffer pour la prochaine capture
                     buf_idx <= ~buf_idx[0];
