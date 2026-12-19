@@ -89,6 +89,7 @@ font_i: .byte 0x18,0x00,0x38,0x18,0x18,0x18,0x3C,0x00
 font_n: .byte 0x00,0x6C,0x76,0x66,0x66,0x66,0x00,0x00
 font_g: .byte 0x00,0x3E,0x66,0x66,0x3E,0x06,0x3C,0x00
 font_sp: .byte 0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00
+font_eq: .byte 0x00,0x00,0x00,0x7E,0x00,0x7E,0x00,0x00
 
 # Table d'index étendu: 0-9, A-F, puis S,t,a,r,i,n,g à indices 17-23
 .section .rodata
@@ -99,6 +100,7 @@ font_lut:
     .word font_8, font_9, font_A, font_B, font_C, font_D, font_E, font_F
     .word font_sp
     .word font_S, font_t, font_a, font_r, font_i, font_n, font_g
+    .word font_eq
 
 
     .section .text.boot
@@ -615,6 +617,38 @@ test_sdram_err:
     li   a0, 1
     ret
 
+# ---- vga_tag_hex8(a0=line, a1=tag, a2=value) — affiche "X=vvvvvvvv" (tag vert, valeur blanche) ----
+vga_tag_hex8:
+    addi sp, sp, -16
+    sw   ra, 0(sp)
+    sw   s0, 4(sp)
+    sw   s1, 8(sp)
+    mv   s0, a0              # line
+    mv   s1, a2              # value
+    mv   a0, s0
+    li   a1, 0x7E0           # vert
+    call vga_clear_line      # vga_clear_line(a0=line, a1=color)
+    li   a0, 0
+    mv   a1, s0
+    # a2 = tag (conservé)
+    li   a3, 0x7E0
+    call vga_putchar         # col 0 = tag
+    li   a0, 1
+    mv   a1, s0
+    li   a2, '='
+    li   a3, 0x7E0
+    call vga_putchar         # col 1 = '='
+    li   a0, 2
+    mv   a1, s0
+    mv   a2, s1              # value
+    li   a3, 0xFFFF          # blanc
+    call vga_puthex8         # col 2..9 = valeur 8 hex
+    lw   ra, 0(sp)
+    lw   s0, 4(sp)
+    lw   s1, 8(sp)
+    addi sp, sp, 16
+    ret
+
 # ============================================================================
 #  autotest_camera — Auto-test caméra (déclenché par KEY[1] enfoncé au boot)
 #  Boucle: capture image → compte pixels gris > 128 → affiche HEX0-3
@@ -775,43 +809,55 @@ autotest_next:
     j    autotest_count
 
 autotest_disp:
-    # Debug: afficher SDRAM[0] sur HEX + count/frame_cnt en texte VGA ligne 0
-    li   t0, SDRAM_BASE
-    lw   t3, 0(t0)            # premier mot SDRAM
+    # t3 = compteur de pixels bruit (résultat de la boucle de comptage)
+    # HEX = {fcnt[15:0] en HEX4-7, count[15:0] en HEX0-3}
     li   t0, CAM_ENG_FCNT
     lw   t5, 0(t0)
     slli t5, t5, 16
-    or   t3, t3, t5
+    li   t6, 0xFFFF
+    and   t6, t3, t6
+    or   t5, t5, t6
     li   t0, HEX_BASE
-    sw   t3, 0(t0)
+    sw   t5, 0(t0)
 
-    # VGA ligne 0: "C=" + count(8 hex) ; ligne 1: "F=" + frame_cnt(8 hex)
-    li   a0, 0                # col 0
-    li   a1, 0                # line 0
-    li   a3, 0x7E0
-    call vga_clear_line
-    li   a0, 0; li   a1, 0; li   a2, 'C'; li   a3, 0x7E0
-    call vga_putchar
-    li   a0, 1; li   a1, 0; li   a2, '='; li   a3, 0x7E0
-    call vga_putchar
-    # count dans t3 (partie basse) — on l'a écrasé, on recalcule depuis t3 low16... non, t3 = SDRAM[0]|fcnt<<16
-    # Utilisons le compteur de bruit t3 original — il a été écrasé. On stocke count avant.
-    # (on affiche SDRAM[0] comme proxy)
-    li   a0, 2; li   a1, 0; mv   a2, t3; li   a3, -1
-    slli a2, a2, 16; srli a2, a2, 16       # non, on veut 32 bits — vga_puthex8 prend 32 bits
-    call vga_puthex8
-
-    # ligne 1: frame_cnt
-    li   a0, 0; li   a1, 1; li   a3, 0x7E0
-    call vga_clear_line
-    li   a0, 0; li   a1, 1; li   a2, 'F'; li   a3, 0x7E0
-    call vga_putchar
-    li   a0, 1; li   a1, 1; li   a2, '='; li   a3, 0x7E0
-    call vga_putchar
+    # L0: C= count pixels gris>128 | L1: F= frame counter
+    li   a0, 0
+    li   a1, 'C'
+    mv   a2, t3
+    call vga_tag_hex8
+    li   a0, 1
+    li   a1, 'F'
     li   t0, CAM_ENG_FCNT
     lw   a2, 0(t0)
-    li   a0, 2; li   a1, 1; li   a3, -1
-    call vga_puthex8
+    call vga_tag_hex8
+    # L2: P= pix_count (0x20000720) | L3: p= first_pixel (0x20000724)
+    li   a0, 2
+    li   a1, 'P'
+    li   t0, 0x20000720
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 3
+    li   a1, 'p'
+    li   t0, 0x20000724
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    # L4: K= pixclk_cnt (0x20000728) | L5: V= fval_cnt (0x2000072C)
+    li   a0, 4
+    li   a1, 'K'
+    li   t0, 0x20000728
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 5
+    li   a1, 'V'
+    li   t0, 0x2000072C
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    # L6: S= status moteur caméra (0x20000804)
+    li   a0, 6
+    li   a1, 'S'
+    li   t0, CAM_ENG_STATUS
+    lw   a2, 0(t0)
+    call vga_tag_hex8
 
     # ---- Copier le buffer SDRAM → SRAM (frame buffer VGA) ----
     # SDRAM: 1 pixel RGB565 par mot 32 bits (bits[15:0])
@@ -963,6 +1009,8 @@ vga_putchar:
     beq  a2, t0, vga_c_n
     li   t0, 'g'
     beq  a2, t0, vga_c_g
+    li   t0, '='
+    beq  a2, t0, vga_c_eq
     j    vga_c_sp
 vga_c_num:  li t0,'0'; sub a2,a2,t0; j vga_c_lut
 vga_c_hex:  li t0,'A'; sub a2,a2,t0; addi a2,a2,10; j vga_c_lut
@@ -975,6 +1023,7 @@ vga_c_r:    li a2, 20; j vga_c_lut
 vga_c_i:    li a2, 21; j vga_c_lut
 vga_c_n:    li a2, 22; j vga_c_lut
 vga_c_g:    li a2, 23; j vga_c_lut
+vga_c_eq:   li a2, 24; j vga_c_lut
 vga_c_lut:
     la   t0, font_lut
     slli t1, a2, 2
