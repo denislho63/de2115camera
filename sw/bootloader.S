@@ -732,6 +732,8 @@ vga_th_store:
 .equ REG_KEY,        0x2000000C
 .equ CAM_W,          640
 .equ CAM_H,          480
+.equ CAMW,           1280   # résolution capteur (sortie 1280x960, sous-échantillonnée 2x pour le VGA)
+.equ CAMH,           960
 .equ NOISE_THR,      128
 
 autotest_camera:
@@ -762,30 +764,30 @@ autotest_i2c_done:
     li   t0, 0x20000700       # REG_CAM_CTRL
     li   t1, 1                # bit0 = start_capture
     sw   t1, 0(t0)
-    # Configurer width/height du d5m_controller aussi
+    # Configurer width/height du d5m_controller aussi (1280x960)
     li   t0, 0x20000708       # REG_CAM_WIDTH
-    li   t1, CAM_W
+    li   t1, CAMW
     sw   t1, 0(t0)
     li   t0, 0x2000070C       # REG_CAM_HEIGHT
-    li   t1, CAM_H
+    li   t1, CAMH
     sw   t1, 0(t0)
 
     # ---- Init moteur caméra ----
     li   t0, CAM_ENG_WIDTH
-    li   t1, CAM_W
+    li   t1, CAMW
     sw   t1, 0(t0)
     li   t0, CAM_ENG_HEIGHT
-    li   t1, CAM_H
+    li   t1, CAMH
     sw   t1, 0(t0)
     li   t0, CAM_ENG_BUF0
     li   t1, SDRAM_BASE
     sw   t1, 0(t0)
-    # BUF1 = SDRAM_BASE + W*H*2
+    # BUF1 = SDRAM_BASE + 1280*960*4 octets (1 pixel RGB565 par mot 32 bits)
     li   t0, CAM_ENG_BUF1
-    li   t1, CAM_W
-    li   t2, CAM_H
+    li   t1, CAMW
+    li   t2, CAMH
     mul  t1, t1, t2
-    slli t1, t1, 1            # *2 octets
+    slli t1, t1, 2            # *4 octets
     li   t2, SDRAM_BASE
     add  t1, t1, t2
     sw   t1, 0(t0)
@@ -861,64 +863,74 @@ autotest_wait:
 
 autotest_count_pixels:
 
-    # ---- Compter pixels gris > 128 dans BUF0 (1 pixel par mot 32 bits, bits[15:0]) ----
+    # ---- Compter pixels gris > 128 dans BUF0, sous-échantillonné 2x (640x480 sur 1280x960) ----
     li   t0, SDRAM_BASE       # adresse buffer
-    li   t1, CAM_W
-    li   t2, CAM_H
-    mul  t1, t1, t2           # total pixels = total mots
+    li   t1, 480              # lignes VGA
     li   t3, 0                # compteur bruit
-autotest_count:
+autotest_cy:
     beqz t1, autotest_disp
-    lw   t4, 0(t0)            # mot 32 bits = 1 pixel RGB565 en [15:0]
-    slli a0, t4, 16; srli a0, a0, 16   # extraire 16 bits bas
+    li   t2, 640              # colonnes VGA
+autotest_cx:
+    beqz t2, autotest_cy_next
+    lw   t4, 0(t0)            # 1 pixel RGB565 en [15:0]
+    slli a0, t4, 16; srli a0, a0, 16
     call rgb565_gray
     li   t5, NOISE_THR
     bgtu a0, t5, autotest_noise
-    j    autotest_next
+    j    autotest_cx_next
 autotest_noise:
     addi t3, t3, 1
-autotest_next:
-    addi t0, t0, 4
+autotest_cx_next:
+    addi t0, t0, 8            # 2 pixels caméra par pixel VGA (2 mots de 4 octets)
+    addi t2, t2, -1
+    j    autotest_cx
+autotest_cy_next:
+    li   t6, 5120
+    add  t0, t0, t6           # saute la ligne caméra impaire
     addi t1, t1, -1
-    j    autotest_count
+    j    autotest_cy
 
 autotest_disp:
     mv   s4, t3              # sauvegarde du count (la copie clobbera t3)
-    # ---- Copier le buffer SDRAM → SRAM (frame buffer VGA) ----
-    # SDRAM: 1 pixel RGB565 par mot 32 bits (bits[15:0])
-    # SRAM VGA: 2 pixels RGB565 par mot 32 bits
-    # → lit 2 mots SDRAM, écrit 1 mot SRAM = {pix1, pix0}
-    # Zone texte réservée : on saute les 72 premières lignes (9 lignes texte x 8 px)
-    # dst = 0x50000000 + 72*640*2 octets, src = SDRAM_BASE + 72*640*4 octets
+    # ---- Copier SDRAM → SRAM (frame buffer VGA) avec sous-échantillonnage 2x ----
+    # Caméra 1280x960 (1 pixel/mot 32 bits) → VGA 640x480 (2 pixels/mot 16 bits)
+    # On saute les 72 premières lignes VGA (zone texte 9 lignes x 8 px)
+    # src = SDRAM_BASE + (2*72)*1280*4 octets (ligne caméra 144)
     li   t0, SDRAM_BASE
-    li   t1, CAM_W
-    li   t2, 72
+    li   t1, 72
+    li   t2, CAMW
     mul  t1, t1, t2
-    slli t1, t1, 2            # src offset octets = 64*640*4
+    slli t1, t1, 1            # 72*1280*2 = mots caméra ligne 144
+    slli t1, t1, 2            # *4 octets
     add  t0, t0, t1
     li   t1, 0x50000000
-    li   t3, CAM_W
-    li   t4, 72
+    li   t3, 72
+    li   t4, CAM_W
     mul  t3, t3, t4
-    slli t3, t3, 1            # dst offset octets = 64*640*2
+    slli t3, t3, 1            # dst offset = 72*640*2 octets
     add  t1, t1, t3
-    li   t2, CAM_W
-    li   t3, CAM_H - 72
-    mul  t2, t2, t3
-    srli t2, t2, 1            # nombre de mots SRAM (2 pixels par mot)
-autotest_copy:
-    beqz t2, autotest_show
-    lw   t3, 0(t0)            # pixel 0 (bits[15:0])
+    li   t5, CAM_H - 72       # 408 lignes VGA à copier
+autotest_copy_y:
+    beqz t5, autotest_show
+    li   t2, 320              # 320 mots SRAM par ligne VGA
+autotest_copy_x:
+    beqz t2, autotest_copy_y_next
+    lw   t3, 0(t0)            # cam pix (4vx, 2vy) en [15:0]
     slli t3, t3, 16; srli t3, t3, 16
-    lw   t4, 4(t0)            # pixel 1 (bits[15:0])
+    lw   t4, 8(t0)            # cam pix (4vx+2, 2vy)
     slli t4, t4, 16; srli t4, t4, 16
-    slli t4, t4, 16           # pixel 1 dans [31:16]
+    slli t4, t4, 16           # dans [31:16]
     or   t3, t3, t4           # {pix1, pix0}
     sw   t3, 0(t1)
-    addi t0, t0, 8            # 2 mots SDRAM lus
+    addi t0, t0, 16           # 4 mots caméra lus (4 pixels)
     addi t1, t1, 4            # 1 mot SRAM écrit
     addi t2, t2, -1
-    j    autotest_copy
+    j    autotest_copy_x
+autotest_copy_y_next:
+    li   t6, 5120
+    add  t0, t0, t6           # saute la ligne caméra impaire
+    addi t5, t5, -1
+    j    autotest_copy_y
 
 autotest_show:
     # Marqueur "SHW" ligne 7 : prouve que autotest_show est atteint
