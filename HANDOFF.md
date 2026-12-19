@@ -86,6 +86,7 @@ DE2_115_RISCV_PROJECT/
 | `0x2000_0700` | 256 B | Caméra D5M OV5640 | ✅ | — |
 | `0x4000_0000` | 32 KB | 4 blocs BRAM 8KB (DMA rapide) | ✅ | — |
 | `0x5000_0000` | 1 MB | **SRAM** (frame buffer VGA + CPU) | ✅ muxé avec DMA VGA | `test_sram()` → `A` si KO |
+| `0x6000_0000` | 16 MB | **Flash** Intel 28F128J3 (fallback boot) | ✅ 4 octets/mot 32 bits | boot étape `4` |
 
 **Stack** : `0x0000_7FF0` (haut de la BRAM 32k, pas en SDRAM).
 
@@ -136,10 +137,12 @@ Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 | `A` | Erreur SRAM | test_sram() KO → boucle infinie |
 | `D` | Erreur SDRAM | test_sdram() KO → continue quand même |
 | `2` | Chargement SDCard | SW[0]=1 et SD OK, lit 2 Mo → SDRAM |
-| `3` | Chargement UART | SW[0]=0 ou pas de SD, attend `PROG?` sur UART 460800 |
+| `3` | Chargement UART | SW[0]=0 ou pas de SD, attend `PROG?` sur UART 460800 (timeout 2s) |
+| `4` | Chargement Flash | Timeout UART 2s → cherche marqueur en flash @ 0x6000_0000 → copie 64 Ko → SDRAM |
 | `5` | Jump to application | Saut vers `0x1000_0000` |
 
-**Sélection boot** : `SW[0]=1` → tentative SD, `SW[0]=0` → UART direct.
+**Sélection boot** : `SW[0]=1` → tentative SD, `SW[0]=0` → UART (2s) → Flash → reset.
+**Ordre de fallback** : SD → UART (2s timeout) → Flash → reset.
 
 UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
 
