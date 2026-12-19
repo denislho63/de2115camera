@@ -935,24 +935,28 @@ autotest_show:
     li   t0, CAM_ENG_FCNT
     lw   a2, 0(t0)
     call vga_tag_hex8
+    # L2..L5 : mots SDRAM bruts du buffer image (0x10000000, +4, +0x1000, +0x8000)
     li   a0, 2
-    li   a1, 'P'
-    li   t0, 0x20000720
+    li   a1, '0'
+    li   t0, SDRAM_BASE
     lw   a2, 0(t0)
     call vga_tag_hex8
     li   a0, 3
-    li   a1, 'p'
-    li   t0, 0x20000724
-    lw   a2, 0(t0)
+    li   a1, '1'
+    li   t0, SDRAM_BASE
+    lw   a2, 4(t0)
     call vga_tag_hex8
     li   a0, 4
-    li   a1, 'K'
-    li   t0, 0x20000728
+    li   a1, '2'
+    li   t0, SDRAM_BASE
+    addi t0, t0, 0x400
     lw   a2, 0(t0)
     call vga_tag_hex8
     li   a0, 5
-    li   a1, 'V'
-    li   t0, 0x2000072C
+    li   a1, '3'
+    li   t0, SDRAM_BASE
+    li   t1, 0x8000
+    add  t0, t0, t1
     lw   a2, 0(t0)
     call vga_tag_hex8
     li   a0, 6
