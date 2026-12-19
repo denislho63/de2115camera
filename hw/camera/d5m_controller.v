@@ -129,22 +129,21 @@ module d5m_controller (
     wire [31:0] i2c_rdata;
     wire        i2c_ready;
 
-    d5m_i2c_config u_i2c_cfg (
-        .clk(clk_sys),
-        .rstn(rstn),
-        .reg_sel(reg_sel && reg_off[7:4] == 4'h4),  // 0x40-0x4F pour I2C
-        .reg_off(reg_off[3:0]),
-        .reg_wdata(reg_wdata),
-        .reg_wstrb(reg_wstrb),
-        .reg_we(reg_we),
-        .reg_rdata(i2c_rdata),
-        .reg_ready(i2c_ready),
-        .sclk(D5M_SCLK),
-        .sdata(D5M_SDATA),
-        .init_done(i2c_init_done),
-        .busy(i2c_busy),
-        .irq(i2c_irq)
+    // Config SCCB Terasic (I2C_CCD_Config) — éprouvée sur DE2-115+D5M, auto-config après reset
+    I2C_CCD_Config u_i2c_cfg (
+        .iCLK(clk_sys),
+        .iRST_N(rstn),
+        .iZOOM_MODE_SW(1'b0),
+        .iEXPOSURE_ADJ(1'b0),
+        .iEXPOSURE_DEC_p(1'b0),
+        .I2C_SCLK(D5M_SCLK),
+        .I2C_SDAT(D5M_SDATA)
     );
+    assign i2c_init_done = 1'b1;
+    assign i2c_busy = 1'b0;
+    assign i2c_irq = 1'b0;
+    assign i2c_ready = 1'b0;
+    assign i2c_rdata = 32'h0;
 
     // ---- Control ----
     assign D5M_RESET_N = rstn & ~soft_reset;
