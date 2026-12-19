@@ -173,19 +173,29 @@ module d5m_controller (
     reg [31:0] fval_cnt;        // cycles FVAL=1 (debug)
     reg [11:0] first_pixel;     // premier pixel reçu (debug)
     reg        got_first;
+    reg [31:0] frame_pix_cnt;   // pixels dans la trame courante
+    reg [31:0] frame_pix_last;  // pixels de la dernière trame (latch à frame_end)
     always @(posedge D5M_PIXLCLK or negedge rstn) begin
         if (!rstn) begin
             frame_cnt <= 0; line_cnt <= 0;
             pix_count <= 0; pixclk_cnt <= 0; fval_cnt <= 0;
             first_pixel <= 0; got_first <= 0;
+            frame_pix_cnt <= 0; frame_pix_last <= 0;
         end else begin
             pixclk_cnt <= pixclk_cnt + 1;
             if (D5M_FVAL) fval_cnt <= fval_cnt + 1;
-            if (frame_end) frame_cnt <= frame_cnt + 1;
+            if (frame_end) begin
+                frame_cnt <= frame_cnt + 1;
+                frame_pix_last <= frame_pix_cnt;
+            end
             if (line_end)  line_cnt  <= line_cnt + 1;
-            if (frame_start) line_cnt <= 0;
+            if (frame_start) begin
+                line_cnt <= 0;
+                frame_pix_cnt <= 0;
+            end
             if (raw_valid) begin
                 pix_count <= pix_count + 1;
+                frame_pix_cnt <= frame_pix_cnt + 1;
                 if (!got_first) begin
                     first_pixel <= raw_data;
                     got_first <= 1;
@@ -234,6 +244,7 @@ module d5m_controller (
                     6'h09: reg_rdata <= {20'h0, got_first, first_pixel}; // 0x24
                     6'h0A: reg_rdata <= pixclk_cnt;       // 0x28
                     6'h0B: reg_rdata <= fval_cnt;         // 0x2C
+                    6'h0C: reg_rdata <= frame_pix_last;   // 0x30 pixels/trame
                     default: reg_rdata <= i2c_rdata; // 0x40+ → I2C config
                 endcase
                 reg_ready <= 1;

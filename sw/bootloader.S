@@ -953,10 +953,8 @@ autotest_show:
     lw   a2, 0(t0)
     call vga_tag_hex8
     li   a0, 5
-    li   a1, '3'
-    li   t0, SDRAM_BASE
-    li   t1, 0x8000
-    add  t0, t0, t1
+    li   a1, 'n'
+    li   t0, 0x20000730
     lw   a2, 0(t0)
     call vga_tag_hex8
     li   a0, 6
