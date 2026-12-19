@@ -706,6 +706,21 @@ autotest_disp:
     or   t3, t3, t5
     li   t0, HEX_BASE
     sw   t3, 0(t0)
+
+    # ---- Copier le buffer SDRAM → SRAM (frame buffer VGA) ----
+    # 640*480 pixels RGB565 = 614400 octets = 153600 mots 32 bits
+    li   t0, SDRAM_BASE       # src SDRAM (BUF0)
+    li   t1, 0x50000000       # dst SRAM (VGA frame buffer)
+    li   t2, 153600           # 153600 mots 32 bits
+autotest_copy:
+    beqz t2, autotest_loop
+    lw   t3, 0(t0)
+    sw   t3, 0(t1)
+    addi t0, t0, 4
+    addi t1, t1, 4
+    addi t2, t2, -1
+    j    autotest_copy
+
     j    autotest_loop
 
 autotest_done:
