@@ -1230,6 +1230,17 @@ autotest_b1:
     add  s5, t2, t3           # s5 = BUF1
 
 autotest_count_pixels:
+    # Tags S= et F= affichés TÔT (avant count/copie) pour debug même si blocage ensuite
+    li   a0, 1
+    li   a1, 'S'
+    li   t0, CAM_ENG_STATUS
+    lw   a2, 0(t0)
+    call vga_tag_hex8
+    li   a0, 2
+    li   a1, 'F'
+    li   t0, CAM_ENG_FCNT
+    lw   a2, 0(t0)
+    call vga_tag_hex8
     li   a0, 0xA
     call hex_show             # HEX=A : comptage pixels
 
