@@ -1297,7 +1297,7 @@ autotest_disp:
     mul  t3, t3, t4
     slli t3, t3, 1            # dst offset = 72*640*2 octets
     add  t1, t1, t3
-    li   t5, CAM_H - 72       # 408 lignes VGA à copier
+    li   t5, CAM_H/2 - 72     # 408 lignes VGA à copier (sous-échantillonnage vertical 2x)
 autotest_copy_y:
     beqz t5, autotest_show
     li   t2, 320              # 320 mots SRAM par ligne VGA
