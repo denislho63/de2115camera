@@ -83,7 +83,9 @@ module soc_core (
     input  wire         FL_RY,
 
     // Debug LEDs (LEDR[17:10]) : sonde du chemin SDRAM en cas de blocage
-    output wire [7:0]  dbg_leds
+    output wire [7:0]  dbg_leds,
+    // Debug LEDs (LEDG[7:0]) : sonde pont SRAM + activité CPU
+    output wire [7:0]  dbg_leds2
 );
 
     //=======================================================
@@ -546,10 +548,18 @@ module soc_core (
                        sel_flash ? flash_ready    : 1'b1;
 
     // Sondes debug sur LEDR[17:10] (OR avec les LEDs HMI) :
-    // [17:14]=état FSM contrôleur SDRAM, [13]=req_pending, [12]=req 100MHz,
+    // [17:14]=état FSM contrôleur SDRAM, [13]=req_pending, [12]=PC CPU (clignote si vivant),
     // [11]=ready contrôleur, [10]=requête CPU SDRAM (50 MHz)
-    assign dbg_leds = {sdram_dbg_state, sdram_dbg_pending, sdram_req,
+    assign dbg_leds = {sdram_dbg_state, sdram_dbg_pending, cpu_valid,
                       sdram_ready_100, bus_req && sel_sdram};
+
+    // Sondes debug sur LEDG[7:0] (OR avec les LEDs HMI) :
+    // [7]=bus_req (toute requête bus en cours), [6]=requête CPU SRAM,
+    // [5]=cpu_sram_req (pont), [4]=sram_br_st[2], [3]=sram_br_st[1], [2]=sram_br_st[0],
+    // [1]=sram_ready (DONE), [0]=sram_sys_ready
+    assign dbg_leds2 = {bus_req, bus_req && sel_sram, cpu_sram_req,
+                       sram_br_st[2], sram_br_st[1], sram_br_st[0],
+                       sram_ready, sram_sys_ready};
 
 endmodule
 `default_nettype wire
