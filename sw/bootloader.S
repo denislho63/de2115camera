@@ -1207,14 +1207,14 @@ autotest_count_pixels:
     li   a0, 0xA
     call hex_show             # HEX=A : comptage pixels
 
-    # ---- Compter pixels gris > 128 dans le dernier buffer écrit (s5), sous-échantillonné 2x ----
+    # ---- Compter pixels gris > 128 dans le dernier buffer écrit (s5), sous-échantillonné 4x ----
     # SDRAM : 2 pixels RGB565 par mot 32 bits (pair en [31:16], impair en [15:0])
     mv   t0, s5                # adresse du dernier buffer écrit
-    li   t1, 480              # lignes VGA
+    li   t1, 240              # lignes (sous-échantillonné 4x)
     li   t3, 0                # compteur bruit
 autotest_cy:
-    beqz t1, autotest_disp
-    li   t2, 640              # colonnes VGA
+    beqz t1, autotest_count_done
+    li   t2, 320              # colonnes (sous-échantillonné 4x)
 autotest_cx:
     beqz t2, autotest_cy_next
     lw   t4, 0(t0)            # mot = 2 pixels caméra ; on prend le pixel pair [15:0]
@@ -1226,19 +1226,24 @@ autotest_cx:
 autotest_noise:
     addi t3, t3, 1
 autotest_cx_next:
-    addi t0, t0, 4            # 2 pixels caméra par pixel VGA (1 mot de 4 octets)
+    addi t0, t0, 16           # 4 mots caméra lus (8 pixels) → sous-échantillonnage 4x
     addi t2, t2, -1
     j    autotest_cx
 autotest_cy_next:
-    li   t6, 2560
-    add  t0, t0, t6           # saute la ligne caméra impaire (1280 px = 2560 octets)
+    li   t6, 7680
+    add  t0, t0, t6           # saute 3 lignes caméra (3*1280 px = 7680 octets)
     addi t1, t1, -1
     j    autotest_cy
+autotest_count_done:
+    li   a0, 0xC
+    call hex_show             # HEX=C : comptage terminé
 
 autotest_disp:
     li   a0, 0xB
     call hex_show             # HEX=B : copie SDRAM→SRAM en cours
     mv   s4, t3              # sauvegarde du count (la copie clobbera t3)
+    li   t0, HEX_BASE
+    sw   s5, 0(t0)            # HEX = adresse du buffer lu (s5)
     # ---- Copier SDRAM → SRAM (frame buffer VGA) avec sous-échantillonnage 2x ----
     # Caméra 1280x960 (2 pixels/mot 32 bits) → VGA 640x480 (2 pixels/mot 16 bits)
     # On saute les 72 premières lignes VGA (zone texte 9 lignes x 8 px)
