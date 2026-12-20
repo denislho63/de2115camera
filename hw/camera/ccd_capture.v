@@ -68,7 +68,7 @@ module ccd_capture #(
                 y_cnt <= 0;
                 x_cnt <= 0;
                 wait_line <= 1;   // ne capturer qu'à partir du 1er début de ligne
-                frame_start <= 1;
+                // frame_start émis au 1er front de LVAL (voir ci-dessous), pas ici
             end
 
             // Détection fin de frame (front descendant FVAL)
@@ -81,7 +81,15 @@ module ccd_capture #(
                 // Détection début/fin de ligne
                 if (d5m_lval && !lval_prev) begin
                     in_line <= 1;
-                    wait_line <= 0;       // début de ligne : on peut capturer
+                    if (wait_line) begin
+                        // 1er début de ligne après FVAL : c'est le vrai début de trame
+                        wait_line <= 0;
+                        frame_start <= 1;   // aligné sur le 1er pixel capturé
+                        y_cnt <= 0;
+                        x_cnt <= 0;
+                    end else begin
+                        wait_line <= 0;
+                    end
                     if (y_cnt < cfg_height)
                         line_start <= 1;
                     // Le 1er pixel de la ligne est capturé sur ce même clock
