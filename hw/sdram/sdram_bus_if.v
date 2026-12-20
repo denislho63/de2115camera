@@ -51,6 +51,7 @@ module sdram_bus_if (
         else if (!req) prio_cpu <= 1;
     end
     wire cam_sel = cam_req && (!req || !prio_cpu);
+    wire sel_req = cam_sel ? cam_req : req;   // requête servie (front à émettre vers le contrôleur)
     wire        m_req   = cam_req | req;
     wire [31:0] m_addr  = cam_sel ? cam_addr  : addr;
     wire [31:0] m_wdata = cam_sel ? cam_wdata : wdata;
@@ -116,8 +117,10 @@ module sdram_bus_if (
             req_prev_50   <= 0;
             addr_50  <= 0; wdata_50 <= 0; wstrb_50 <= 0;
         end else begin
-            req_prev_50 <= m_req;
-            if (m_req && !req_prev_50 && !req_active_50) begin
+            // front sur la requête SERVIE (pas m_req = cam_req|req, sinon le CPU
+            // n'émettrait jamais de requête pendant une capture continue)
+            req_prev_50 <= sel_req;
+            if (sel_req && !req_prev_50 && !req_active_50) begin
                 req_toggle_50 <= ~req_toggle_50;
                 req_active_50 <= 1;
                 addr_50  <= m_addr;
