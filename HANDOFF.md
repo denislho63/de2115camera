@@ -265,4 +265,4 @@ App démo : `sw/cam_demo.c` — capture buffer 1→2 en alternance, compte bruit
 
 ---
 
-*Dernière mise à jour : 2026-12-20 — Analyseur logique 16 voies validé par l'utilisateur (commit "Logic Analyser validated by user"), doc dédiée `docs/LOGIC_ANALYZER.md`. Prochaine étape : debug capture caméra D5M (MT9P006) avec l'analyseur en mode `LA_TESTMODE 0` (trigger sur FVAL).*
+*Dernière mise à jour : 2026-12-20 — Analyseur logique 16 voies validé par l'utilisateur (commit "Logic Analyser validated by user"), doc dédiée `docs/LOGIC_ANALYZER.md`. Prochaine étape : debug capture caméra D5M (MT9P006) avec l'analyseur avec LA_TESTMODE commenté (trigger sur FVAL).*

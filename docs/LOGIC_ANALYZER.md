@@ -27,14 +27,14 @@ Analyseur logique intégré au SoC, validé par l'utilisateur le 2026-12-20.
 ## 3. Configuration des signaux (`hw/la_config.v`)
 
 - `LA_SAMPLE_DIV` : diviseur d'horloge d'échantillonnage (8 = 6,25 MHz).
-- `LA_TESTMODE` :
-  - **1** (mode test, par défaut) : signaux internes — bits 0-7 = compteur 8 bits
-    (`presc[15:8]`), bit 8 = `presc[10]`, bit 9 = `presc[8]`, bit 10 = `presc[6]`,
-    bit 11 = `presc[4]` (toggle rapide), bits 12-15 = walking-one.
-    `LA_TRIG_BIT = 31` (acquisition libre dès l'armement).
-  - **0** : vrais signaux caméra D5M — bit 1 = PIXLCLK, bit 2 = LVAL, bit 3 = FVAL
-    (trigger par défaut), bit 4 = STROBE, bit 5/6 = frame_start/end,
-    bit 7 = fb_valid, bit 8 = SDRAM req, bit 9/10 = SCLK/SDATA, bit 11 = KEY[1].
+- `LA_TESTMODE` : **décommenter** `` `define LA_TESTMODE `` pour le mode test
+  (signaux internes : bits 0-7 = compteur 8 bits `presc[15:8]`, bit 8 = `presc[10]`,
+  bit 9 = `presc[8]`, bit 10 = `presc[6]`, bit 11 = `presc[4]` toggle rapide,
+  bits 12-15 = walking-one ; `LA_TRIG_BIT = 31`, acquisition libre).
+  **Commenté (mode réel, par défaut)** : vrais signaux caméra D5M — bit 1 = PIXLCLK,
+  bit 2 = LVAL, bit 3 = FVAL (trigger par défaut), bit 4 = STROBE, bit 5/6 =
+  frame_start/end, bit 7 = fb_valid, bit 8 = SDRAM req, bit 9/10 = SCLK/SDATA,
+  bit 11 = KEY[1].
 
 ## 4. Utilisation (bootloader.S, routine `la_demo`)
 
@@ -49,10 +49,10 @@ Analyseur logique intégré au SoC, validé par l'utilisateur le 2026-12-20.
 
 - Titre `LA` (ligne 0) + `N=<count>` (ligne 1) + `S=<status>` (ligne 2).
 - **Liste des voies en haut à droite** : 2 colonnes de 8 (voies 0-7 puis 8-F),
-  lignes texte 0-7, en blanc. Mode réel (`LA_TESTMODE 0`) :
+  lignes texte 0-7, en blanc. Mode réel (LA_TESTMODE commenté) :
   `1P`=PIXLCLK, `2L`=LVAL, `3F`=FVAL, `4S`=STROBE, `5t`=frame_start, `6g`=frame_end,
   `7V`=fb_valid, `8r`=SDRAM req, `9K`=SCLK, `AD`=SDATA, `BK`=KEY[1], 0 et C-F libres.
-  Mode test (`LA_TESTMODE 1`) : `0C`..`7C` (compteur), `8P`/`9P`/`AP` (prescaler),
+  Mode test (LA_TESTMODE décommenté) : `0C`..`7C` (compteur), `8P`/`9P`/`AP` (prescaler),
   `Bt` (toggle), `CL`..`FL` (walking-one).
 - **Zone chronogramme** : y = 80..335, x = 8..631 (marges pour les étiquettes).
   - 16 bandes de 16 px (`y_base = 80 + 16b`), **fond blanc**, séparateur noir 1 px
