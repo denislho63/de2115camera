@@ -82,9 +82,10 @@ module d5m_controller (
     reg [11:0] r_d;
     reg        r_lval, r_fval;
 
-    // Échantillonnage sur front DESCENDANT de PIXLCLK : le capteur change ses
-    // données sur le front montant, on les lit donc à mi-cycle (front descendant).
-    always @(negedge D5M_PIXLCLK) begin
+    // Échantillonnage sur front MONTANT de PIXLCLK (comme la démo Terasic de
+    // référence : rCCD_DATA <= D5M_D @ posedge D5M_PIXLCLK) ; ccd_capture lit
+    // ensuite ces registres sur ~PIXLCLK, à mi-cycle, données stables.
+    always @(posedge D5M_PIXLCLK) begin
         r_d    <= D5M_D;
         r_lval <= D5M_LVAL;
         r_fval <= D5M_FVAL;
