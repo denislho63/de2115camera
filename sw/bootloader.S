@@ -918,8 +918,17 @@ la_next_sample:
 la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
-    # boucle infinie : on reste en mode analyseur logique jusqu'au prochain reset
-    j    la_loop
+    # mode monocoup : attendre un nouvel appui sur KEY[2] (front descendant bit2)
+    li   t0, 0x2000000C
+la_wait_release:
+    lw   t1, 0(t0)
+    andi t1, t1, 4
+    beqz t1, la_wait_release  # KEY[2] encore enfoncée → attendre le relâchement
+la_wait_press:
+    lw   t1, 0(t0)
+    andi t1, t1, 4
+    bnez t1, la_wait_press    # relâchée → attendre un nouvel appui
+    j    la_loop              # appui détecté → nouvelle acquisition
     lw   s3, 0(sp)
     lw   s4, 4(sp)
     lw   s5, 8(sp)
