@@ -82,8 +82,13 @@ module ccd_capture #(
                     x_cnt <= 0;          // reset ICI, et aucun autre x_cnt ce cycle
                     if (y_cnt < cfg_height)
                         line_start <= 1;
+                    // Le 1er pixel de la ligne est capturé sur ce même clock
+                    if (d5m_fval && y_cnt < cfg_height) begin
+                        pixel_data  <= d5m_d;
+                        pixel_valid <= 1;
+                    end
                 end else if (d5m_lval && d5m_fval) begin
-                    // Capture pixel si dans la zone active (pas au 1er clock de ligne)
+                    // Capture pixel si dans la zone active
                     if (x_cnt < cfg_width && y_cnt < cfg_height) begin
                         pixel_data  <= d5m_d;
                         pixel_valid <= 1;

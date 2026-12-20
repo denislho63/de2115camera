@@ -171,6 +171,7 @@ module cam_capture_engine (
     reg [1:0] buf_idx;         // 0 ou 1 : buffer courant
     reg [31:0] wr_addr;        // adresse SDRAM courante
     reg [31:0] pix_cnt;        // compteur pixels dans la trame
+    reg [15:0] pix_lo;          // pixel pair (stocké en attendant le 2e)
     reg [31:0] img_size;       // taille image en mots 32 bits
     reg frame_done_sticky;     // latch done: set à S_DONE, clear au prochain trigger
     reg armed;                 // 1 quand start_capture a été vu (armé), clear après single-shot
@@ -189,6 +190,7 @@ module cam_capture_engine (
             buf_idx <= 0;
             wr_addr <= 0;
             pix_cnt <= 0;
+            pix_lo <= 0;
             frame_cnt <= 0;
             dbg_pix_count <= 0;
             frame_done_sticky <= 0;
@@ -228,15 +230,24 @@ module cam_capture_engine (
 
                 S_CAPTURE: begin
                     fifo_rd <= 0;
-                    // Drain FIFO : 1 pixel RGB565 par mot 32 bits (upper 16 bits = 0)
+                    // Drain FIFO : 2 pixels RGB565 par mot 32 bits (débit SDRAM doublé)
                     if (!fifo_empty && !sdram_req && pix_cnt < img_size_w) begin
-                        sdram_req   <= 1;
-                        sdram_addr  <= wr_addr;
-                        sdram_wdata <= {16'h0, fifo_dout};
-                        sdram_wstrb <= 4'h3;   // écrit seulement les 16 bits bas
-                        fifo_rd     <= 1;
-                        pix_cnt     <= pix_cnt + 1;
-                        dbg_pix_count <= dbg_pix_count + 1;
+                        if (pix_cnt[0] == 0) begin
+                            // pixel pair bas : on le garde, pas d'écriture SDRAM
+                            pix_lo      <= fifo_dout;
+                            fifo_rd     <= 1;
+                            pix_cnt     <= pix_cnt + 1;
+                            dbg_pix_count <= dbg_pix_count + 1;
+                        end else begin
+                            // pixel pair haut : écrit {fifo_dout, pix_lo}
+                            sdram_req   <= 1;
+                            sdram_addr  <= wr_addr;
+                            sdram_wdata <= {fifo_dout, pix_lo};
+                            sdram_wstrb <= 4'hF;   // 2 pixels 16 bits
+                            fifo_rd     <= 1;
+                            pix_cnt     <= pix_cnt + 1;
+                            dbg_pix_count <= dbg_pix_count + 1;
+                        end
                     end
                     if (sdram_req && sdram_ready) begin
                         sdram_req <= 0;
@@ -273,7 +284,7 @@ module cam_capture_engine (
         if (!rstn) begin
             cam_ctrl <= 0; cam_width <= 1280; cam_height <= 960;
             cam_buf0 <= 32'h1000_0000;
-            cam_buf1 <= 32'h1000_0000 + (1280*960*4);  // 4 octets/pixel (mot 32 bits, 16 bits bas écrits)
+            cam_buf1 <= 32'h1000_0000 + (1280*960*2);  // 2 octets/pixel (2 pixels RGB565 par mot 32 bits)
             cam_timer_ms <= 0;
             reg_rdata <= 0; reg_ready <= 0;
         end else begin
