@@ -16,7 +16,7 @@
 `ifdef LA_TESTMODE
 `define LA_TRIG_BIT   31      // acquisition libre en mode test
 `else
-`define LA_TRIG_BIT   5       // trigger sur front montant de cam_frame_start (bit 5)
+`define LA_TRIG_BIT   2       // trigger sur front montant de D5M_LVAL (bit 2)
 `endif
 
 module la_signals (
