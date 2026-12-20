@@ -1116,10 +1116,10 @@ autotest_i2c_done:
     sw   t1, 0(t0)
     li   t0, CAM_ENG_TIMER
     sw   zero, 0(t0)
-    # CTRL = start | sw_trig (0x03), une seule fois : le 1er sw_trig_pulse lance
-    # S_ARMED → S_WAIT_FRAME, puis mode continu (S_DONE → S_WAIT_FRAME)
+    # CTRL = start | single_shot (0x11) : une trame par trigger, le CPU lit
+    # le buffer entre deux captures (la caméra a priorité SDRAM pendant la capture)
     li   t0, CAM_ENG_CTRL
-    li   t1, 0x03
+    li   t1, 0x11
     sw   t1, 0(t0)
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
@@ -1169,6 +1169,13 @@ autotest_stay:
 
     # ---- Mode continu : attendre un front montant de frame_done (STATUS bit2) ----
     # Le dernier buffer écrit est relu après le front (buf_idx a basculé dans S_DONE)
+    # ---- Déclencher une capture single-shot : désarme (0x10) puis arme+trig (0x13) ----
+    li   t0, CAM_ENG_CTRL
+    li   t1, 0x10
+    sw   t1, 0(t0)
+    li   t1, 0x13             # start|single|sw_trig → arme + déclenche
+    sw   t1, 0(t0)
+
     # Attendre qu'une NOUVELLE trame soit terminée : frame_cnt = STATUS[31:8]
     li   a0, 9
     call hex_show             # HEX=9 : attente frame_cnt

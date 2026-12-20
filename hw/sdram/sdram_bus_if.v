@@ -39,23 +39,14 @@ module sdram_bus_if (
 );
 
     // ================================================================
-    //  Mux requête : caméra prioritaire, MAIS le bus CPU passe à tour
-    //  de rôle quand les deux demandent (évite l'affamement du CPU
-    //  pendant une capture continue).
+    //  Mux requête : caméra prioritaire sur bus CPU
+    //  (en usage normal le CPU demande les images une par une, entre les
+    //   trames — la caméra n'est active que pendant la capture)
     // ================================================================
-    reg prio_cpu;   // 0 = caméra prioritaire, 1 = CPU prioritaire
-    always @(posedge clk_sys or negedge rstn) begin
-        if (!rstn) prio_cpu <= 0;
-        else if (cam_req && req) prio_cpu <= ~prio_cpu;  // alternance
-        else if (!cam_req) prio_cpu <= 0;
-        else if (!req) prio_cpu <= 1;
-    end
-    wire cam_sel = cam_req && (!req || !prio_cpu);
-    wire sel_req = cam_sel ? cam_req : req;   // requête servie (front à émettre vers le contrôleur)
     wire        m_req   = cam_req | req;
-    wire [31:0] m_addr  = cam_sel ? cam_addr  : addr;
-    wire [31:0] m_wdata = cam_sel ? cam_wdata : wdata;
-    wire [3:0]  m_wstrb = cam_sel ? cam_wstrb : wstrb;
+    wire [31:0] m_addr  = cam_req ? cam_addr  : addr;
+    wire [31:0] m_wdata = cam_req ? cam_wdata : wdata;
+    wire [3:0]  m_wstrb = cam_req ? cam_wstrb : wstrb;
 
     // ================================================================
     //  100 MHz → 50 MHz : ack_toggle + rdata
@@ -86,8 +77,8 @@ module sdram_bus_if (
     end
 
     wire ack_edge = ack_toggle_sync[2] ^ ack_toggle_prev;
-    assign ready     = ack_edge & ~cam_sel;   // ack vers le demandeur servi
-    assign cam_ready = ack_edge &  cam_sel;
+    assign ready     = ack_edge & ~cam_req;   // ready bus seulement si pas caméra
+    assign cam_ready = ack_edge &  cam_req;   // ready caméra seulement si caméra
 
     // rdata : 2FF depuis 100 MHz
     reg [31:0] rdata_sync1, rdata_sync2;
@@ -117,10 +108,8 @@ module sdram_bus_if (
             req_prev_50   <= 0;
             addr_50  <= 0; wdata_50 <= 0; wstrb_50 <= 0;
         end else begin
-            // front sur la requête SERVIE (pas m_req = cam_req|req, sinon le CPU
-            // n'émettrait jamais de requête pendant une capture continue)
-            req_prev_50 <= sel_req;
-            if (sel_req && !req_prev_50 && !req_active_50) begin
+            req_prev_50 <= m_req;
+            if (m_req && !req_prev_50 && !req_active_50) begin
                 req_toggle_50 <= ~req_toggle_50;
                 req_active_50 <= 1;
                 addr_50  <= m_addr;
