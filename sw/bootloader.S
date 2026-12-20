@@ -1286,12 +1286,12 @@ autotest_disp:
     # ---- Copier SDRAM → SRAM (frame buffer VGA) avec sous-échantillonnage 2x ----
     # Caméra 1280x960 (2 pixels/mot 32 bits) → VGA 640x480 (2 pixels/mot 16 bits)
     # On saute les 72 premières lignes VGA (zone texte 9 lignes x 8 px)
-    # src = s5 (dernier buffer écrit) + (2*72)*1280*2 octets (ligne caméra 144)
+    # src = s5 (dernier buffer écrit) + 144*1280*2 octets (ligne caméra 144 = 2x72)
     mv   t0, s5
-    li   t1, 72
+    li   t1, 144
     li   t2, CAMW
     mul  t1, t1, t2
-    slli t1, t1, 1            # 72*1280*2 = octets jusqu'à la ligne caméra 144
+    slli t1, t1, 1            # 144*1280*2 octets jusqu'à la ligne caméra 144
     add  t0, t0, t1
     li   t1, 0x50000000
     li   t3, 72
@@ -1299,34 +1299,24 @@ autotest_disp:
     mul  t3, t3, t4
     slli t3, t3, 1            # dst offset = 72*640*2 octets
     add  t1, t1, t3
-    li   t5, CAM_H/2 - 72     # 408 lignes VGA à copier (sous-échantillonnage vertical 2x)
+    li   t5, CAMH/2 - 72       # 408 lignes VGA à copier (sous-échantillonnage vertical 2x)
 autotest_copy_y:
     beqz t5, autotest_show
     li   t2, 320              # 320 mots SRAM par ligne VGA
 autotest_copy_x:
     beqz t2, autotest_copy_y_next
-    # --- TEST : bandes horizontales alternées blanc/bleu (1 ligne VGA sur 2) ---
-    andi t3, t5, 1
-    beqz t3, test_white
-    li   t3, 0x001F           # bleu
-    j    test_pix
-test_white:
-    li   t3, 0xFFFF           # blanc
-test_pix:
+    lw   t3, 0(t0)            # mot caméra : {pix impaire, pix paire} — on prend la paire [15:0]
+    slli t3, t3, 16; srli t3, t3, 16
+    lw   t4, 4(t0)            # mot caméra suivant : pix (4vx+2) en [15:0]
+    slli t4, t4, 16; srli t4, t4, 16
+    slli t4, t4, 16           # dans [31:16]
+    or   t3, t3, t4           # {pix1, pix0}
     sw   t3, 0(t1)
-    addi t0, t0, 8            # 2 mots caméra lus (4 pixels) — avance quand même
+    addi t0, t0, 8            # 2 mots caméra lus (4 pixels)
     addi t1, t1, 4            # 1 mot SRAM écrit
     addi t2, t2, -1
     j    autotest_copy_x
 autotest_copy_y_next:
-    # marqueur : HEX = adresse source t0 (16 bits bas) toutes les 64 lignes — via t4
-    andi t4, t5, 63
-    bnez t4, autotest_copy_skip_mark
-    li   t4, HEX_BASE
-    slli t6, t0, 16
-    srli t6, t6, 16
-    sw   t6, 0(t4)            # HEX = t0[15:0] (adresse source courante)
-autotest_copy_skip_mark:
     li   t6, 2560
     add  t0, t0, t6           # saute la ligne caméra impaire (1280 px = 2560 octets)
     addi t5, t5, -1
