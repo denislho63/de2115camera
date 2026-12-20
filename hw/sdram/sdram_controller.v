@@ -77,8 +77,13 @@ module sdram_controller #(
     reg [3:0]  state;
     reg [31:0] timer;
 
-    // Latch de requête : posée sur req, consommée quand l'accès est terminé
+    // Latch de requête : req_pending = 1 si une requête est en file ou en cours.
+    // Les registres *_pend forment une file de profondeur 1 : addr_lat (accès en
+    // cours) n'est jamais modifié pendant un accès — il est chargé depuis *_pend
+    // uniquement au départ depuis S_IDLE.
     reg        req_pending;
+    reg [31:0] addr_pend, wdata_pend;
+    reg [3:0]  wstrb_pend;
     reg [31:0] addr_lat;
     reg [31:0] wdata_lat;
     reg [3:0]  wstrb_lat;
@@ -88,6 +93,10 @@ module sdram_controller #(
     wire [9:0]  col_addr = addr_lat[11:2];  // 10 bits colonne (32-bit bus)
     // A10=1 → auto-precharge après read/write
     wire [12:0] col_ap   = {2'b0, 1'b1, col_addr};
+    // Adresse de la requête en file (utilisée pour ACTIVATE au départ de S_IDLE,
+    // car addr_lat n'est chargé qu'au même front)
+    wire [12:0] row_pend = addr_pend[24:12];
+    wire [1:0]  bank_pend = addr_pend[26:25];
 
     reg [31:0] dq_out;
     reg        dq_oe;
@@ -103,20 +112,23 @@ module sdram_controller #(
             ready <= 0;
             rdata <= 0;
             req_pending <= 0;
+            addr_pend <= 0; wdata_pend <= 0; wstrb_pend <= 0;
             addr_lat <= 0; wdata_lat <= 0; wstrb_lat <= 0;
             dq_out <= 0; dq_oe <= 0;
             DRAM_ADDR <= 0; DRAM_BA <= 0;
             DRAM_CAS_N <= 1; DRAM_RAS_N <= 1; DRAM_WE_N <= 1;
             DRAM_CS_N <= 1; DRAM_CKE <= 0; DRAM_DQM <= 4'hF;
         end else begin
-            // Latch la requête (même pendant refresh, même si un accès est en
-            // cours : la requête est alors mise en file et lancée au retour à
-            // S_IDLE — aucune impulsion req n'est jamais perdue)
+            // Latch la requête dans la file d'attente (profondeur 1).
+            // Pendant un refresh ou un accès en cours, addr_lat (accès courant)
+            // n'est PAS touché : la requête en file est chargée au départ depuis
+            // S_IDLE. Si la file est pleine, l'impulsion est perdue mais le
+            // watchdog de sdram_bus_if la réémet (réémission niveau).
             if (req && !req_pending) begin
                 req_pending <= 1;
-                addr_lat    <= addr;
-                wdata_lat   <= wdata;
-                wstrb_lat   <= wstrb;
+                addr_pend   <= addr;
+                wdata_pend  <= wdata;
+                wstrb_pend  <= wstrb;
             end
 
             // Par défaut, les signaux de commande viennent de l'init
@@ -138,13 +150,17 @@ module sdram_controller #(
                         if (req_pending) begin
                             state <= S_ACTIVATE;
                             timer <= 0;
-                            // ACTIVATE
+                            // Charge l'accès en file dans les registres actifs
+                            addr_lat  <= addr_pend;
+                            wdata_lat <= wdata_pend;
+                            wstrb_lat <= wstrb_pend;
+                            // ACTIVATE (adresse de la requête en file)
                             DRAM_CS_N  <= 0;
                             DRAM_RAS_N <= 0;
                             DRAM_CAS_N <= 1;
                             DRAM_WE_N  <= 1;
-                            DRAM_ADDR  <= row_addr;
-                            DRAM_BA    <= bank_sel;
+                            DRAM_ADDR  <= row_pend;
+                            DRAM_BA    <= bank_pend;
                         end
                     end
 
