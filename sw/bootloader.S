@@ -782,11 +782,10 @@ la_demo:
     li   t0, 0x20000700       # REG_CAM_CTRL
     li   t1, 1
     sw   t1, 0(t0)
-    # Arme le moteur de capture (start|single|sw_trig) pour voir 8r (sdram_req) en live
+    # Arme le moteur de capture en mode CONTINU (start|sw_trig = 0x03) pour voir
+    # 8r (sdram_req) à chaque trame (le CPU n'utilise pas la SDRAM en mode LA)
     li   t0, 0x20000820       # CAM_ENG_CTRL
-    li   t1, 0x10
-    sw   t1, 0(t0)
-    li   t1, 0x13
+    li   t1, 0x03
     sw   t1, 0(t0)
 la_loop:
     # efface les 3 lignes de texte
