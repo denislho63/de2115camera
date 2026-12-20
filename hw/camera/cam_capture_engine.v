@@ -231,6 +231,7 @@ module cam_capture_engine (
                     sdram_req <= 0;
                     if (frame_start_pulse) begin
                         fifo_flush <= 1;   // vide la FIFO (pixels résiduels trame précédente)
+                        frame_done_sticky <= 0;  // clear done pendant la capture
                         wr_addr <= (buf_idx == 0) ? cam_buf0 : cam_buf1;
                         pix_cnt <= 0;
                         state <= S_CAPTURE;
