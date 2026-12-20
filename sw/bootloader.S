@@ -860,6 +860,9 @@ la_low:
 la_do_plot:
     mv   a0, s5
     call vga_plot
+    addi a1, a1, 1
+    call vga_plot           # trait épais (2 px)
+    addi a1, a1, -1
     # front vertical si le bit a changé
     beq  t4, t5, la_no_edge
     li   a1, 80
@@ -889,11 +892,8 @@ la_next_sample:
 la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
-    # reboucle si KEY[2] toujours enfoncée, sinon retour au boot normal
-    li   t0, 0x2000000C
-    lw   t1, 0(t0)
-    andi t1, t1, 4
-    beqz t1, la_loop
+    # boucle infinie : on reste en mode analyseur logique jusqu'au prochain reset
+    j    la_loop
     lw   s3, 0(sp)
     lw   s4, 4(sp)
     lw   s5, 8(sp)
