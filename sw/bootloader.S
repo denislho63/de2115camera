@@ -750,9 +750,25 @@ la_demo:
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
 la_loop:
-    # efface TOUT l'écran (supprime l'image résiduelle)
+    # efface les 3 lignes de texte
     li   a0, 0
-    call vga_clear_screen
+la_clr_txt:
+    li   a1, 0
+    call vga_clear_line
+    addi a0, a0, 1
+    li   t0, 3
+    bltu a0, t0, la_clr_txt
+    # remplissage rapide (sw directs) de la zone chronogramme : y 80..335, noir
+    # adresse = 0x50000000 + 80*1280 = 0x50019000, nb mots = 256*320 = 81920
+    li   t0, 0x50019000
+    li   t1, 81920
+la_fill:
+    beqz t1, la_fill_done
+    sw   zero, 0(t0)
+    addi t0, t0, 4
+    addi t1, t1, -1
+    j    la_fill
+la_fill_done:
     # titre
     li   a0, 0
     li   a1, 0
@@ -796,7 +812,7 @@ la_render:
     call vga_tag_hex8
     li   a0, 3
     call hex_show             # HEX=3 : avant tracé
-    # rectangle de test : bordure blanche de la zone chronogramme (x 0..639, y 78..272)
+    # bordure 1 px de la zone chronogramme (x 0..639, y 78 et y 336)
     li   s5, 0
 la_border_x:
     li   t0, 640
@@ -806,7 +822,7 @@ la_border_x:
     li   a2, 0xFFFF
     call vga_plot
     mv   a0, s5
-    li   a1, 272
+    li   a1, 336
     li   a2, 0xFFFF
     call vga_plot
     addi s5, s5, 1
@@ -814,7 +830,7 @@ la_border_x:
 la_border_done:
     li   s5, 78
 la_border_y:
-    li   t0, 273
+    li   t0, 337
     bgeu s5, t0, la_border_done2
     li   a0, 0
     mv   a1, s5
@@ -828,7 +844,8 @@ la_border_y:
     j    la_border_y
 la_border_done2:
     # tracé par colonne : pour x = 0..639, i = x*1024/640, on trace les 16 bits
-    # en y = 80 + b*12 + (bit ? 2 : 9), plus les fronts verticaux entre samples
+    # voie b : y_base = 80 + b*16 ; niveau haut = 4 px en y_base+2..+5 (blanc)
+    #          niveau bas = 4 px en y_base+10..+13 (gris) ; front = ligne verticale
     li   s4, LA_DEPTH         # s4 = profondeur (count max)
     li   s5, 0                # x
     li   s3, 0                # échantillon précédent
@@ -852,35 +869,39 @@ la_bit_loop:
     srl  t5, s3, s7
     andi t5, t5, 1            # bit b précédent
     li   a1, 80
-    li   t6, 12
+    li   t6, 16
     mul  t6, s7, t6
-    add  a1, a1, t6           # y de base = 80 + b*12
+    add  a1, a1, t6           # y_base = 80 + b*16
     beqz t4, la_low
-    addi a1, a1, 2            # niveau haut
+    addi a1, a1, 2            # niveau haut : y_base+2
     li   a2, 0xFFFF
     j    la_do_plot
 la_low:
-    addi a1, a1, 9            # niveau bas
+    addi a1, a1, 10           # niveau bas : y_base+10
     li   a2, 0x4208
 la_do_plot:
     mv   a0, s5
+    call vga_plot             # bloc de 4 px de haut
+    addi a1, a1, 1
     call vga_plot
     addi a1, a1, 1
-    call vga_plot           # trait épais (2 px)
-    addi a1, a1, -1
-    # front vertical si le bit a changé
+    call vga_plot
+    addi a1, a1, 1
+    call vga_plot
+    addi a1, a1, -3
+    # front vertical si le bit a changé (toute la hauteur de la voie)
     beq  t4, t5, la_no_edge
     li   a1, 80
-    li   t6, 12
+    li   t6, 16
     mul  t6, s7, t6
     add  a1, a1, t6
     addi a1, a1, 2           # y haut de la voie
 la_edge_loop:
     li   t6, 80
-    li   t0, 12
+    li   t0, 16
     mul  t0, s7, t0
     add  t6, t6, t0
-    addi t6, t6, 9           # y bas de la voie
+    addi t6, t6, 13          # y bas de la voie
     bgeu a1, t6, la_no_edge
     mv   a0, s5
     li   a2, 0xFFFF
@@ -897,7 +918,6 @@ la_next_sample:
 la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
-    call delay_1s             # 1s pour voir le tracé
     # boucle infinie : on reste en mode analyseur logique jusqu'au prochain reset
     j    la_loop
     lw   s3, 0(sp)
