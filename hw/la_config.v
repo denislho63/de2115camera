@@ -9,14 +9,14 @@
 // ============================================================================
 `default_nettype none
 
-`define LA_SAMPLE_DIV 2       // horloge = 50 MHz / 2 = 25 MHz
+`define LA_SAMPLE_DIV 8       // horloge = 50 MHz / 8 = 6,25 MHz
 // Mode test : DÉCOMMENTER `define LA_TESTMODE ci-dessous = signaux générés en interne
 //             (compteur + toggles + walking-one) ; commenté = vrais signaux D5M/caméra.
 //`define LA_TESTMODE
 `ifdef LA_TESTMODE
 `define LA_TRIG_BIT   31      // acquisition libre en mode test
 `else
-`define LA_TRIG_BIT   2       // trigger sur front montant de D5M_LVAL (bit 2)
+`define LA_TRIG_BIT   5       // trigger sur front montant de cam_frame_start (bit 5)
 `endif
 
 module la_signals (
