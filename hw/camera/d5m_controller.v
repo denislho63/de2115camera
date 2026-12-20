@@ -82,7 +82,9 @@ module d5m_controller (
     reg [11:0] r_d;
     reg        r_lval, r_fval;
 
-    always @(posedge D5M_PIXLCLK) begin
+    // Échantillonnage sur front DESCENDANT de PIXLCLK : le capteur change ses
+    // données sur le front montant, on les lit donc à mi-cycle (front descendant).
+    always @(negedge D5M_PIXLCLK) begin
         r_d    <= D5M_D;
         r_lval <= D5M_LVAL;
         r_fval <= D5M_FVAL;
