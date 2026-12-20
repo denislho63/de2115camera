@@ -974,7 +974,7 @@ la_edge_loop:
     li   t0, 16
     mul  t0, s7, t0
     add  t6, t6, t0
-    addi t6, t6, 13          # y bas de la voie
+    addi t6, t6, 11          # y bas du front = y_base+10 (point bas), tracé jusqu'à y_base+10 inclus
     bgeu a1, t6, la_no_edge
     mv   a0, s5
     mv   a2, s0
