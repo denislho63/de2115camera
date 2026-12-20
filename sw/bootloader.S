@@ -121,6 +121,28 @@ font_lut:
 # Bandes en blanc donc le noir est visible.
 la_col: .word 0x001F, 0xF800, 0x07E0, 0x0000       # bleu, rouge, vert, noir
 
+# Noms des 16 voies (mode test) pour la liste en haut à droite.
+# Glyphe dispo uniquement : 0-9 A-F S t a r i n g = T P V K p L
+la_names:
+    .word la_n0, la_n1, la_n2, la_n3, la_n4, la_n5, la_n6, la_n7
+    .word la_n8, la_n9, la_nA, la_nB, la_nC, la_nD, la_nE, la_nF
+la_n0:  .asciz "0C"    # compteur 8 bits (bits 0-7)
+la_n1:  .asciz "1C"
+la_n2:  .asciz "2C"
+la_n3:  .asciz "3C"
+la_n4:  .asciz "4C"
+la_n5:  .asciz "5C"
+la_n6:  .asciz "6C"
+la_n7:  .asciz "7C"
+la_n8:  .asciz "8P"    # prescaler (bits 8-10)
+la_n9:  .asciz "9P"
+la_nA:  .asciz "AP"
+la_nB:  .asciz "Bt"    # toggle rapide (bit 11)
+la_nC:  .asciz "CL"    # walking-one (bits 12-15)
+la_nD:  .asciz "DL"
+la_nE:  .asciz "EL"
+la_nF:  .asciz "FL"
+
 
     .section .text.boot
 
@@ -803,6 +825,26 @@ la_sep_done:
     la   a2, str_la
     li   a3, 0x07E0
     call vga_puts
+    # liste des voies en haut à droite : 2 colonnes (0-7 / 8-F), lignes 0..7, blanc
+    li   s7, 0
+la_names_loop:
+    li   t0, 16
+    bgeu s7, t0, la_names_done
+    andi a1, s7, 7            # ligne = b mod 8
+    li   a0, 54               # colonne 54 (voies 0-7) ou 66 (voies 8-F)
+    li   t2, 8
+    bltu s7, t2, la_n_col
+    li   a0, 66
+la_n_col:
+    la   t0, la_names
+    slli t1, s7, 2
+    add  t0, t0, t1
+    lw   a2, 0(t0)            # chaîne "<num><nom>"
+    li   a3, 0xFFFF           # blanc sur fond noir
+    call vga_puts
+    addi s7, s7, 1
+    j    la_names_loop
+la_names_done:
     # arme l'analyseur en acquisition libre : TRIG=31, puis CTRL=1
     li   t0, LA_TRIG
     li   t1, 31
@@ -950,21 +992,23 @@ la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
     # étiquettes de voies : numéro (0-F) en début ET fin de chaque ligne, noir sur bande blanche
+    # décalées de +4 px vers le bas pour centrer dans la bande (points bas à y_base+10)
     li   s7, 0                # b
 la_label_loop:
     li   t0, 16
     bgeu s7, t0, la_labels_done
-    li   a1, 10
-    slli t1, s7, 1
-    add  a1, a1, t1           # ligne texte = 10 + 2b  (y = 80 + 16b)
+    li   s6, 80
+    li   t6, 16
+    mul  t6, s7, t6
+    add  s6, s6, t6
+    addi s6, s6, 4            # y = 80 + 16b + 4 (s6 conservé : la_num_char clobber a1)
     mv   a2, s7               # index glyphe = b (0..15 = chiffres/hex)
     li   a3, 0x0000           # noir, fond blanc conservé
     li   a0, 0                # début de ligne (x = 0..7)
+    mv   a1, s6
     call la_num_char
-    li   a1, 10               # a1 est écrasé par la_num_char → recalculé
-    slli t1, s7, 1
-    add  a1, a1, t1
-    li   a0, 79               # fin de ligne (x = 632..639)
+    li   a0, 632              # fin de ligne (x = 632..639)
+    mv   a1, s6
     call la_num_char
     addi s7, s7, 1
     j    la_label_loop
@@ -1466,7 +1510,7 @@ vga_plot_or:
     sw   t4, 0(t3)
     ret
 
-# ---- la_num_char(a0=col, a1=line, a2=index font_lut 0..15, a3=color) — 8x8 px ----
+# ---- la_num_char(a0=x px, a1=y px, a2=index font_lut 0..15, a3=color) — 8x8 px ----
 #  Ne touche PAS au fond (contrairement à vga_putchar) : pour étiquettes sur bande blanche.
 #  Clobber t0-t6, utilise/sauvegarde s0-s2.
 la_num_char:
@@ -1475,8 +1519,8 @@ la_num_char:
     sw   s0, 4(sp)
     sw   s1, 8(sp)
     sw   s2, 12(sp)
-    mv   s0, a0              # col
-    mv   s1, a1              # line
+    mv   s0, a0              # x px
+    mv   s1, a1              # y px
     la   t0, font_lut
     slli t1, a2, 2
     add  t0, t0, t1
@@ -1496,10 +1540,8 @@ la_nc_col:
     srl  t6, t5, t6
     andi t6, t6, 1
     beqz t6, la_nc_skip
-    slli a0, s0, 3
-    add  a0, a0, t4          # x
-    slli a1, s1, 3
-    add  a1, a1, t3          # y
+    add  a0, s0, t4          # x px
+    add  a1, s1, t3          # y px
     mv   a2, a3
     sw   t3, 16(sp)
     sw   t4, 20(sp)
