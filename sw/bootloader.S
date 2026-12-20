@@ -1033,7 +1033,28 @@ la_wait_press:
     lw   t1, 0(t0)
     andi t1, t1, 4
     bnez t1, la_wait_press    # relâchée → attendre un nouvel appui
-    j    la_loop              # appui détecté → nouvelle acquisition
+    j    la_idle             # appui KEY[2] détecté → boucle d'attente (KEY[2]=LA, KEY[3]=capture)
+
+# ---- Boucle d'attente : KEY[2] = nouvelle acquisition LA, KEY[3] = trigger capture caméra ----
+la_idle:
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t2, t1, 4            # bit2 = KEY[2]
+    beqz t2, la_loop           # KEY[2] enfoncée → nouvelle acquisition LA
+    andi t2, t1, 8             # bit3 = KEY[3] (actif bas)
+    bnez t2, la_idle           # pas enfoncée → continuer à attendre
+    # KEY[3] enfoncée → attendre le relâchement
+la_key3_rel:
+    lw   t1, 0(t0)
+    andi t2, t1, 8
+    beqz t2, la_key3_rel
+    # déclencher une capture single-shot
+    li   t0, 0x20000820        # CAM_ENG_CTRL
+    li   t1, 0x10
+    sw   t1, 0(t0)
+    li   t1, 0x13              # start|single|sw_trig
+    sw   t1, 0(t0)
+    j    la_idle
     lw   s0, 0(sp)
     lw   s1, 4(sp)
     lw   s3, 8(sp)
