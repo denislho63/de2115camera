@@ -767,45 +767,28 @@ la_clr_plot:
     la   a2, str_la
     li   a3, 0x07E0
     call vga_puts
-    # arme l'analyseur : TRIG = bit 3 (FVAL), puis CTRL=1
-    li   t0, LA_TRIG
-    li   t1, 3
-    sw   t1, 0(t0)
-    li   t0, LA_CTRL
-    li   t1, 1
-    sw   t1, 0(t0)
-    # attendre done (STATUS bit2), timeout ~8s ; si pas de trigger, repli
-    # en acquisition libre (TRIG=31) pour avoir quand même une trace
-    li   t0, LA_STAT
-    lw   t1, 0(t0)
-    andi t1, t1, 4
-    bnez t1, la_render
-    li   t3, 20000000
-la_wait:
-    beqz t3, la_retry_free
-    li   t0, LA_STAT
-    lw   t1, 0(t0)
-    andi t1, t1, 4
-    bnez t1, la_render
-    addi t3, t3, -1
-    j    la_wait
-la_retry_free:
+    # arme l'analyseur en acquisition libre : TRIG=31, puis CTRL=1
     li   t0, LA_TRIG
     li   t1, 31
     sw   t1, 0(t0)
     li   t0, LA_CTRL
     li   t1, 1
     sw   t1, 0(t0)
+    li   a0, 1
+    call hex_show             # HEX=1 : armé
+    # attendre done (STATUS bit2), timeout ~5s
     li   t3, 20000000
-la_wait2:
+la_wait:
     beqz t3, la_render
     li   t0, LA_STAT
     lw   t1, 0(t0)
     andi t1, t1, 4
     bnez t1, la_render
     addi t3, t3, -1
-    j    la_wait2
+    j    la_wait
 la_render:
+    li   a0, 2
+    call hex_show             # HEX=2 : done (ou timeout)
     li   t0, LA_COUNT
     lw   s4, 0(t0)            # s4 = nombre d'échantillons
     li   t0, HEX_BASE
@@ -819,6 +802,39 @@ la_render:
     li   a0, 2
     li   a1, 'S'
     call vga_tag_hex8
+    li   a0, 3
+    call hex_show             # HEX=3 : avant tracé
+    # rectangle de test : bordure blanche de la zone chronogramme (x 0..639, y 78..272)
+    li   s5, 0
+la_border_x:
+    li   t0, 640
+    bgeu s5, t0, la_border_done
+    li   a0, s5
+    li   a1, 78
+    li   a2, 0xFFFF
+    call vga_plot
+    li   a0, s5
+    li   a1, 272
+    li   a2, 0xFFFF
+    call vga_plot
+    addi s5, s5, 1
+    j    la_border_x
+la_border_done:
+    li   s5, 78
+la_border_y:
+    li   t0, 273
+    bgeu s5, t0, la_border_done2
+    li   a0, 0
+    mv   a1, s5
+    li   a2, 0xFFFF
+    call vga_plot
+    li   a0, 639
+    mv   a1, s5
+    li   a2, 0xFFFF
+    call vga_plot
+    addi s5, s5, 1
+    j    la_border_y
+la_border_done2:
     # tracé par colonne : pour x = 0..639, i = x*1024/640, on trace les 16 bits
     # en y = 80 + b*12 + (bit ? 2 : 9), plus les fronts verticaux entre samples
     li   s4, LA_DEPTH         # s4 = profondeur (count max)
@@ -884,6 +900,8 @@ la_next_sample:
     addi s5, s5, 1
     j    la_plot_loop
 la_done_plot:
+    li   a0, 4
+    call hex_show             # HEX=4 : tracé terminé
     # reboucle si KEY[2] toujours enfoncée, sinon retour au boot normal
     li   t0, 0x2000000C
     lw   t1, 0(t0)
