@@ -9,7 +9,7 @@
 // ============================================================================
 `default_nettype none
 
-`define LA_SAMPLE_DIV 64      // horloge = 50 MHz / 64 = 781 kHz, fenêtre 1,3 ms
+`define LA_SAMPLE_DIV 256     // horloge = 50 MHz / 256 = 195 kHz, fenêtre 5,2 ms
 // Mode test : DÉCOMMENTER `define LA_TESTMODE ci-dessous = signaux générés en interne
 //             (compteur + toggles + walking-one) ; commenté = vrais signaux D5M/caméra.
 //`define LA_TESTMODE
