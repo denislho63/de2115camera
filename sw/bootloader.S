@@ -102,6 +102,7 @@ font_T:  .byte 0x7E,0x18,0x18,0x18,0x18,0x18,0x18,0x00
 font_P:  .byte 0x7C,0x66,0x66,0x7C,0x60,0x60,0x60,0x00
 font_V:  .byte 0x66,0x66,0x66,0x66,0x66,0x3C,0x18,0x00
 font_K:  .byte 0x66,0x6C,0x78,0x70,0x78,0x6C,0x66,0x00
+font_L:  .byte 0x60,0x60,0x60,0x60,0x60,0x60,0x7E,0x00
 font_p:  .byte 0x00,0x7C,0x66,0x66,0x7C,0x60,0x60,0x00
 
 # Table d'index étendu: 0-9, A-F, puis S,t,a,r,i,n,g à indices 17-23
@@ -114,7 +115,7 @@ font_lut:
     .word font_sp
     .word font_S, font_t, font_a, font_r, font_i, font_n, font_g
     .word font_eq
-    .word font_T, font_P, font_V, font_K, font_p
+    .word font_T, font_P, font_V, font_K, font_p, font_L
 
 
     .section .text.boot
@@ -749,12 +750,6 @@ la_demo:
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
 la_loop:
-    # diagnostique : plein écran ROUGE pendant 1s
-    li   a0, 0xF800
-    call vga_clear_screen
-    li   a0, 0x9
-    call hex_show             # HEX=9 : écran rouge
-    call delay_1s
     # efface TOUT l'écran (supprime l'image résiduelle)
     li   a0, 0
     call vga_clear_screen
@@ -1442,6 +1437,8 @@ vga_c_upper:
     beq  a2, t0, vga_c_V
     li   t0, 'K'
     beq  a2, t0, vga_c_K
+    li   t0, 'L'
+    beq  a2, t0, vga_c_L
     li   t0, '='
     beq  a2, t0, vga_c_eq
     j    vga_c_sp
@@ -1462,6 +1459,7 @@ vga_c_P:    li a2, 26; j vga_c_lut
 vga_c_V:    li a2, 27; j vga_c_lut
 vga_c_K:    li a2, 28; j vga_c_lut
 vga_c_p:    li a2, 29; j vga_c_lut
+vga_c_L:    li a2, 30; j vga_c_lut
 vga_c_lut:
     la   t0, font_lut
     slli t1, a2, 2
