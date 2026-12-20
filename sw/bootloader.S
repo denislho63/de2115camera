@@ -1169,23 +1169,18 @@ autotest_stay:
 
     # ---- Mode continu : attendre un front montant de frame_done (STATUS bit2) ----
     # Le dernier buffer écrit est relu après le front (buf_idx a basculé dans S_DONE)
+    # Attendre qu'une NOUVELLE trame soit terminée : frame_cnt = STATUS[31:8]
     li   t0, CAM_ENG_STATUS
+    lw   t4, 0(t0)
+    srli t4, t4, 8            # t4 = frame_cnt courant
     li   t3, 4000000          # timeout ~1s
-autotest_wait0:               # attendre done=0 (trame en cours ou idle)
-    beqz t3, autotest_count_pixels
-    lw   t1, 0(t0)
-    andi t2, t1, 4
-    addi t3, t3, -1
-    bnez t2, autotest_wait0
-    li   t3, 4000000          # recharger timeout
 autotest_wait:
     beqz t3, autotest_count_pixels   # timeout → compter quand même
     lw   t1, 0(t0)
-    andi t2, t1, 4            # bit2 = done (sticky)
+    srli t1, t1, 8            # frame_cnt
     addi t3, t3, -1
-    beqz t2, autotest_wait    # pas encore done → attendre
-    # front montant de done → copier juste après la fin de trame
-    # (relire buf_idx : il a basculé dans S_DONE)
+    beq  t1, t4, autotest_wait     # pas de nouvelle trame → attendre
+    # nouvelle trame terminée : relire buf_idx (basculé dans S_DONE)
     lw   t1, 0(t0)
     andi t1, t1, 8
     beqz t1, autotest_b1      # buf_idx=0 → dernier écrit = BUF1
