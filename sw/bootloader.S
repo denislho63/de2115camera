@@ -121,27 +121,27 @@ font_lut:
 # Bandes en blanc donc le noir est visible.
 la_col: .word 0x001F, 0xF800, 0x07E0, 0x0000       # bleu, rouge, vert, noir
 
-# Noms des 16 voies (mode test) pour la liste en haut à droite.
+# Noms des 16 voies (mode réel D5M, LA_TESTMODE 0) pour la liste en haut à droite.
 # Glyphe dispo uniquement : 0-9 A-F S t a r i n g = T P V K p L
 la_names:
     .word la_n0, la_n1, la_n2, la_n3, la_n4, la_n5, la_n6, la_n7
     .word la_n8, la_n9, la_nA, la_nB, la_nC, la_nD, la_nE, la_nF
-la_n0:  .asciz "0C"    # compteur 8 bits (bits 0-7)
-la_n1:  .asciz "1C"
-la_n2:  .asciz "2C"
-la_n3:  .asciz "3C"
-la_n4:  .asciz "4C"
-la_n5:  .asciz "5C"
-la_n6:  .asciz "6C"
-la_n7:  .asciz "7C"
-la_n8:  .asciz "8P"    # prescaler (bits 8-10)
-la_n9:  .asciz "9P"
-la_nA:  .asciz "AP"
-la_nB:  .asciz "Bt"    # toggle rapide (bit 11)
-la_nC:  .asciz "CL"    # walking-one (bits 12-15)
-la_nD:  .asciz "DL"
-la_nE:  .asciz "EL"
-la_nF:  .asciz "FL"
+la_n0:  .asciz "0 "    # bit 0 : libre
+la_n1:  .asciz "1P"    # PIXLCLK
+la_n2:  .asciz "2L"    # LVAL
+la_n3:  .asciz "3F"    # FVAL (trigger)
+la_n4:  .asciz "4S"    # STROBE
+la_n5:  .asciz "5t"    # frame_start
+la_n6:  .asciz "6g"    # frame_end (end)
+la_n7:  .asciz "7V"    # fb_valid
+la_n8:  .asciz "8r"    # SDRAM req
+la_n9:  .asciz "9K"    # SCLK (clock SCCB)
+la_nA:  .asciz "AD"    # SDATA
+la_nB:  .asciz "BK"    # KEY[1]
+la_nC:  .asciz "C "    # bits 12-15 : libres
+la_nD:  .asciz "D "
+la_nE:  .asciz "E "
+la_nF:  .asciz "F "
 
 
     .section .text.boot
@@ -755,7 +755,7 @@ vga_th_store:
 
 # ============================================================================
 #  la_demo — Analyseur logique 16 voies (KEY[2] enfoncée au boot)
-#  Acquisition (trigger libre en mode test) puis tracé du chronogramme sur VGA :
+#  Acquisition (trigger = LA_TRIG_BIT de la_config.v : FVAL bit3 en mode réel) puis tracé VGA :
 #  16 voies, y = 80 + b*16, couleurs alternées bleu/rouge/vert/jaune,
 #  numéro de voie en début et fin de ligne. Monocoup : KEY[2] = nouvelle acquisition.
 # ============================================================================
@@ -845,9 +845,9 @@ la_n_col:
     addi s7, s7, 1
     j    la_names_loop
 la_names_done:
-    # arme l'analyseur en acquisition libre : TRIG=31, puis CTRL=1
+    # arme l'analyseur avec le trigger configuré dans la_config.v (défaut), puis CTRL=1
     li   t0, LA_TRIG
-    li   t1, 31
+    lw   t1, 0(t0)            # TRIG est relisable : trigger par défaut du hardware
     sw   t1, 0(t0)
     li   t0, LA_CTRL
     li   t1, 1

@@ -12,7 +12,7 @@
 `define LA_SAMPLE_DIV 8       // horloge d'échantillonnage = 50 MHz / 8 = 6,25 MHz
 // Mode test : 1 = signaux générés en interne (compteur + toggles + walking-one)
 //             0 = vrais signaux D5M/caméra
-`define LA_TESTMODE 1
+`define LA_TESTMODE 0
 `ifdef LA_TESTMODE
 `define LA_TRIG_BIT   31      // acquisition libre en mode test
 `else

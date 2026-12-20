@@ -49,7 +49,10 @@ Analyseur logique intégré au SoC, validé par l'utilisateur le 2026-12-20.
 
 - Titre `LA` (ligne 0) + `N=<count>` (ligne 1) + `S=<status>` (ligne 2).
 - **Liste des voies en haut à droite** : 2 colonnes de 8 (voies 0-7 puis 8-F),
-  lignes texte 0-7, en blanc : `0C`..`7C` (compteur), `8P`/`9P`/`AP` (prescaler),
+  lignes texte 0-7, en blanc. Mode réel (`LA_TESTMODE 0`) :
+  `1P`=PIXLCLK, `2L`=LVAL, `3F`=FVAL, `4S`=STROBE, `5t`=frame_start, `6g`=frame_end,
+  `7V`=fb_valid, `8r`=SDRAM req, `9K`=SCLK, `AD`=SDATA, `BK`=KEY[1], 0 et C-F libres.
+  Mode test (`LA_TESTMODE 1`) : `0C`..`7C` (compteur), `8P`/`9P`/`AP` (prescaler),
   `Bt` (toggle), `CL`..`FL` (walking-one).
 - **Zone chronogramme** : y = 80..335, x = 8..631 (marges pour les étiquettes).
   - 16 bandes de 16 px (`y_base = 80 + 16b`), **fond blanc**, séparateur noir 1 px
