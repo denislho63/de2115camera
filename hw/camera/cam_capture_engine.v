@@ -230,8 +230,11 @@ module cam_capture_engine (
 
                 S_WAIT_FRAME: begin
                     sdram_req <= 0;
-                    if (frame_start_pulse) begin
-                        fifo_flush <= 1;   // vide la FIFO (pixels résiduels trame précédente)
+                    // Entrée en capture : sur frame_start, ou dès que des pixels arrivent
+                    // (si le pulse frame_start a été manqué). Le flush n'a lieu que sur
+                    // frame_start (les pixels présents sinon sont ceux de la trame en cours).
+                    if (frame_start_pulse || !fifo_empty) begin
+                        if (frame_start_pulse) fifo_flush <= 1;
                         frame_done_sticky <= 0;  // clear done pendant la capture
                         wr_addr <= (buf_idx == 0) ? cam_buf0 : cam_buf1;
                         pix_cnt <= 0;
