@@ -261,7 +261,7 @@ module d5m_controller (
     // ---- Registres MMIO ----
     always @(posedge clk_sys or negedge rstn) begin
         if (!rstn) begin
-            ctrl_reg <= 0; width_reg <= 640; height_reg <= 480;
+            ctrl_reg <= 0; width_reg <= 1280; height_reg <= 960;
             frame_addr_reg <= 32'h1000_0000;
             reg_rdata <= 0; reg_ready <= 0;
             init_start <= 0;

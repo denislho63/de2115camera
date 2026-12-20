@@ -462,6 +462,7 @@ module soc_core (
     // ---- Moteur de capture caméra → SDRAM double buffer ----
     cam_capture_engine u_cam_eng (
         .clk(clk_cpu), .rstn(rstn),
+        .pix_clk(D5M_PIXLCLK),
         .pix_data(cam_fb_data), .pix_valid(cam_fb_valid),
         .frame_start(cam_frame_start), .frame_end(cam_frame_end),
         .ext_trig(KEY[1]),          // KEY[1] = trigger GPIO
