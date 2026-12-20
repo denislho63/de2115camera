@@ -900,11 +900,9 @@ la_bit_loop:
     la   t0, la_col
     add  t0, t0, t3
     lw   s0, 0(t0)            # s0 = couleur de la voie (haut / bas / fronts)
-    mv   s1, s0
     srl  t4, s6, s7
     andi t4, t4, 1            # bit b courant
-    srl  t5, s3, s7
-    andi t5, t5, 1            # bit b précédent
+    mv   s1, t4               # sauvegardé (t4 est écrasé par vga_plot)
     li   a1, 80
     li   t6, 16
     mul  t6, s7, t6
@@ -915,7 +913,7 @@ la_bit_loop:
     j    la_do_plot
 la_low:
     addi a1, a1, 10           # niveau bas : y_base+10
-    mv   a2, s1
+    mv   a2, s0               # même couleur que le niveau haut
 la_do_plot:
     mv   a0, s5
     call vga_plot             # bloc de 4 px de haut
@@ -927,7 +925,10 @@ la_do_plot:
     call vga_plot
     addi a1, a1, -3
     # front vertical si le bit a changé (toute la hauteur de la voie)
-    beq  t4, t5, la_no_edge
+    # t4/t5 ayant été écrasés par vga_plot, on recalcule le bit précédent depuis s3
+    srl  t5, s3, s7
+    andi t5, t5, 1            # bit b précédent
+    beq  s1, t5, la_no_edge
     li   a1, 80
     li   t6, 16
     mul  t6, s7, t6
