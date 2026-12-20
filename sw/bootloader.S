@@ -749,6 +749,12 @@ la_demo:
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
 la_loop:
+    # diagnostique : plein écran ROUGE pendant 1s
+    li   a0, 0xF800
+    call vga_clear_screen
+    li   a0, 0x9
+    call hex_show             # HEX=9 : écran rouge
+    call delay_1s
     # efface TOUT l'écran (supprime l'image résiduelle)
     li   a0, 0
     call vga_clear_screen
@@ -896,6 +902,7 @@ la_next_sample:
 la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
+    call delay_1s             # 1s pour voir le tracé
     # boucle infinie : on reste en mode analyseur logique jusqu'au prochain reset
     j    la_loop
     lw   s3, 0(sp)
