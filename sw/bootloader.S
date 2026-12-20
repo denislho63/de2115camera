@@ -1170,6 +1170,8 @@ autotest_stay:
     # ---- Mode continu : attendre un front montant de frame_done (STATUS bit2) ----
     # Le dernier buffer écrit est relu après le front (buf_idx a basculé dans S_DONE)
     # Attendre qu'une NOUVELLE trame soit terminée : frame_cnt = STATUS[31:8]
+    li   a0, 9
+    call hex_show             # HEX=9 : attente frame_cnt
     li   t0, CAM_ENG_STATUS
     lw   t4, 0(t0)
     srli t4, t4, 8            # t4 = frame_cnt courant
@@ -1195,6 +1197,8 @@ autotest_b1:
     add  s5, t2, t3           # s5 = BUF1
 
 autotest_count_pixels:
+    li   a0, 0xA
+    call hex_show             # HEX=A : comptage pixels
 
     # ---- Compter pixels gris > 128 dans le dernier buffer écrit (s5), sous-échantillonné 2x ----
     # SDRAM : 2 pixels RGB565 par mot 32 bits (pair en [31:16], impair en [15:0])
@@ -1225,6 +1229,8 @@ autotest_cy_next:
     j    autotest_cy
 
 autotest_disp:
+    li   a0, 0xB
+    call hex_show             # HEX=B : copie SDRAM→SRAM en cours
     mv   s4, t3              # sauvegarde du count (la copie clobbera t3)
     # ---- Copier SDRAM → SRAM (frame buffer VGA) avec sous-échantillonnage 2x ----
     # Caméra 1280x960 (2 pixels/mot 32 bits) → VGA 640x480 (2 pixels/mot 16 bits)
