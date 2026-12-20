@@ -178,6 +178,7 @@ module cam_capture_engine (
     reg [31:0] wr_addr;        // adresse SDRAM courante
     reg [31:0] pix_cnt;        // compteur pixels dans la trame
     reg [15:0] pix_lo;          // pixel pair (stocké en attendant le 2e)
+    reg [23:0] idle_cnt;       // timeout S_CAPTURE : plus de pixels depuis N cycles
     reg [31:0] img_size;       // taille image en mots 32 bits
     reg frame_done_sticky;     // latch done: set à S_DONE, clear au prochain trigger
     reg armed;                 // 1 quand start_capture a été vu (armé), clear après single-shot
@@ -197,6 +198,7 @@ module cam_capture_engine (
             wr_addr <= 0;
             pix_cnt <= 0;
             pix_lo <= 0;
+            idle_cnt <= 0;
             fifo_flush <= 0;
             frame_cnt <= 0;
             dbg_pix_count <= 0;
@@ -261,13 +263,17 @@ module cam_capture_engine (
                             fifo_rd     <= 1;
                             pix_cnt     <= pix_cnt + 1;
                             dbg_pix_count <= dbg_pix_count + 1;
+                            idle_cnt    <= 0;
                         end
+                    end else if (fifo_empty) begin
+                        idle_cnt <= idle_cnt + 1;   // aucun pixel en attente
                     end
                     if (sdram_req && sdram_ready) begin
                         sdram_req <= 0;
                         wr_addr   <= wr_addr + 4;
                     end
-                    if (frame_end_pulse || pix_cnt >= img_size_w) begin
+                    // fin de trame : frame_end, image complète, ou timeout (plus de pixels depuis 100k cycles)
+                    if (frame_end_pulse || pix_cnt >= img_size_w || idle_cnt > 100000) begin
                         sdram_req <= 0;
                         state <= S_DONE;
                     end
