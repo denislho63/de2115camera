@@ -46,11 +46,12 @@ module ccd_capture #(
     reg        in_frame, in_line;
     reg        fval_prev, lval_prev;
     reg        wait_line;   // 1 après frame_start : attendre le 1er début de ligne
+    reg [3:0]  fs_cnt;      // durée du pulse frame_start (plusieurs cycles pour le 2FF)
 
     always @(posedge pixclk or negedge rstn) begin
         if (!rstn) begin
             x_cnt <= 0; y_cnt <= 0;
-            in_frame <= 0; in_line <= 0; wait_line <= 0;
+            in_frame <= 0; in_line <= 0; wait_line <= 0; fs_cnt <= 0;
             pixel_data <= 0; pixel_valid <= 0;
             frame_start <= 0; line_start <= 0; line_end <= 0; frame_end <= 0;
             fval_prev <= 0; lval_prev <= 0;
@@ -68,7 +69,11 @@ module ccd_capture #(
                 y_cnt <= 0;
                 x_cnt <= 0;
                 wait_line <= 1;   // ne capturer qu'à partir du 1er début de ligne
-                frame_start <= 1;  // le flush FIFO côté moteur a lieu avant le 1er pixel (wait_line)
+                fs_cnt <= 8;     // pulse frame_start maintenu 8 cycles (visible par le 2FF du moteur)
+            end
+            if (fs_cnt != 0) begin
+                fs_cnt <= fs_cnt - 1;
+                frame_start <= 1;
             end
 
             // Détection fin de frame (front descendant FVAL)
