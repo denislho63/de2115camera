@@ -111,7 +111,10 @@ module sdram_bus_if (
             stuck_cnt <= 0;
         end else begin
             req_prev_50 <= m_req;
-            if (m_req && !req_prev_50 && !req_active_50) begin
+            // Emission niveau (et non plus front seul) : si un ack a été perdu
+            // et req_active_50 retombe à 0 alors que la requête est toujours
+            // présente, on réémet le toggle → auto-réparation, plus de blocage.
+            if (m_req && !req_active_50) begin
                 req_toggle_50 <= ~req_toggle_50;
                 req_active_50 <= 1;
                 stuck_cnt <= 0;

@@ -109,8 +109,10 @@ module sdram_controller #(
             DRAM_CAS_N <= 1; DRAM_RAS_N <= 1; DRAM_WE_N <= 1;
             DRAM_CS_N <= 1; DRAM_CKE <= 0; DRAM_DQM <= 4'hF;
         end else begin
-            // Latch la requête (même pendant refresh)
-            if (req && !req_pending && state == S_IDLE) begin
+            // Latch la requête (même pendant refresh, même si un accès est en
+            // cours : la requête est alors mise en file et lancée au retour à
+            // S_IDLE — aucune impulsion req n'est jamais perdue)
+            if (req && !req_pending) begin
                 req_pending <= 1;
                 addr_lat    <= addr;
                 wdata_lat   <= wdata;
@@ -199,7 +201,7 @@ module sdram_controller #(
             end
 
             // Efface ready quand une nouvelle requête est latchée
-            if (req && !req_pending && state == S_IDLE) ready <= 0;
+            if (req && !req_pending) ready <= 0;
         end
     end
 
