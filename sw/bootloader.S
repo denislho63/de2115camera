@@ -1166,35 +1166,37 @@ autotest_loop:
     j    autotest_done         # les deux relâchés → fin
 autotest_stay:
 
-    # ---- Mode continu : attendre frame_done (STATUS bit2=done, sticky) ----
-    # Le dernier buffer écrit = ~buf_idx (bit3 de STATUS) : on copie depuis ce buffer
-    li   t0, CAM_ENG_STATUS
-    lw   t1, 0(t0)
-    andi t1, t1, 8             # bit3 = buf_idx (buffer en cours) → dernier écrit = l'autre
-    li   t2, SDRAM_BASE
-    beqz t1, autotest_buf_set  # buf_idx=0 → dernier écrit = BUF1
-    j    autotest_buf0
-autotest_buf_set:
-    li   t2, CAMW
-    li   t3, CAMH
-    mul  t2, t2, t3
-    slli t2, t2, 1            # *2 octets
-    li   t3, SDRAM_BASE
-    add  t2, t2, t3           # t2 = BUF1
-    j    autotest_buf_done
-autotest_buf0:
-    li   t2, SDRAM_BASE       # dernier écrit = BUF0
-autotest_buf_done:
-    mv   s5, t2                # s5 = adresse du dernier buffer écrit
+    # ---- Mode continu : attendre un front montant de frame_done (STATUS bit2) ----
+    # Le dernier buffer écrit est relu après le front (buf_idx a basculé dans S_DONE)
     li   t0, CAM_ENG_STATUS
     li   t3, 4000000          # timeout ~1s
+autotest_wait0:               # attendre done=0 (trame en cours ou idle)
+    beqz t3, autotest_count_pixels
+    lw   t1, 0(t0)
+    andi t2, t1, 4
+    addi t3, t3, -1
+    bnez t2, autotest_wait0
+    li   t3, 4000000          # recharger timeout
 autotest_wait:
     beqz t3, autotest_count_pixels   # timeout → compter quand même
     lw   t1, 0(t0)
     andi t2, t1, 4            # bit2 = done (sticky)
     addi t3, t3, -1
     beqz t2, autotest_wait    # pas encore done → attendre
-    # done vu → compter
+    # front montant de done → copier juste après la fin de trame
+    # (relire buf_idx : il a basculé dans S_DONE)
+    lw   t1, 0(t0)
+    andi t1, t1, 8
+    beqz t1, autotest_b1      # buf_idx=0 → dernier écrit = BUF1
+    li   s5, SDRAM_BASE       # dernier écrit = BUF0
+    j    autotest_count_pixels
+autotest_b1:
+    li   t2, CAMW
+    li   t3, CAMH
+    mul  t2, t2, t3
+    slli t2, t2, 1
+    li   t3, SDRAM_BASE
+    add  s5, t2, t3           # s5 = BUF1
 
 autotest_count_pixels:
 
