@@ -42,8 +42,8 @@ module raw2rgb (
         end else begin
             rgb_valid <= 0;
             if (raw_valid) begin
-                // Conversion grayscale uniforme (même slice 8 bits pour R,G,B → pas de teinte Bayer)
-                rgb565 <= {raw8[7:3], raw8[7:2], raw8[7:3]};
+                // Conversion grayscale neutre : R5=B5=raw5, G6={raw5,raw5[4]} (même niveau partout)
+                rgb565 <= {raw5, raw5, raw5[4], raw5};
                 rgb_valid <= 1;
             end
         end

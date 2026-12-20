@@ -96,12 +96,14 @@ module cam_capture_engine (
     reg [10:0] rd_ptr_bin, rd_ptr_g;
     reg [10:0] rd_ptr_g_s1, rd_ptr_g_s2;   // vers domaine écriture
     reg [10:0] wr_ptr_g_s1, wr_ptr_g_s2;   // vers domaine lecture
+    reg [10:0] wr_ptr_bin_s1, wr_ptr_bin_s2; // ptr binaire écriture, resynchronisé côté lecture
 
     wire [10:0] wr_ptr_g_next = (wr_ptr_bin + 1) ^ ((wr_ptr_bin + 1) >> 1);
     wire [10:0] rd_ptr_g_next = (rd_ptr_bin + 1) ^ ((rd_ptr_bin + 1) >> 1);
     wire fifo_full  = (wr_ptr_g == {~rd_ptr_g_s2[10:9], rd_ptr_g_s2[8:0]});
     wire fifo_empty = (rd_ptr_g == wr_ptr_g_s2);
     reg  fifo_rd;                  // pop (1 cycle) — piloté par le FSM
+    reg  fifo_flush;                // 1 cycle : rd_ptr := wr_ptr (vide la FIFO)
     wire [15:0] fifo_dout = fifo_mem[rd_ptr_bin[9:0]];
 
     // écriture @ pix_clk
@@ -125,7 +127,11 @@ module cam_capture_engine (
             wr_ptr_g_s1 <= 0; wr_ptr_g_s2 <= 0;
         end else begin
             wr_ptr_g_s1 <= wr_ptr_g; wr_ptr_g_s2 <= wr_ptr_g_s1;
-            if (fifo_rd) begin
+            wr_ptr_bin_s1 <= wr_ptr_bin; wr_ptr_bin_s2 <= wr_ptr_bin_s1;
+            if (fifo_flush) begin
+                rd_ptr_bin <= wr_ptr_bin_s2;
+                rd_ptr_g   <= wr_ptr_g_s2;
+            end else if (fifo_rd) begin
                 rd_ptr_bin <= rd_ptr_bin + 1;
                 rd_ptr_g   <= rd_ptr_g_next;
             end
@@ -191,6 +197,7 @@ module cam_capture_engine (
             wr_addr <= 0;
             pix_cnt <= 0;
             pix_lo <= 0;
+            fifo_flush <= 0;
             frame_cnt <= 0;
             dbg_pix_count <= 0;
             frame_done_sticky <= 0;
@@ -200,6 +207,7 @@ module cam_capture_engine (
             sdram_wstrb <= 0;
         end else begin
             fifo_rd <= 0;
+            fifo_flush <= 0;
             case (state)
                 S_IDLE: begin
                     sdram_req <= 0;
@@ -222,6 +230,7 @@ module cam_capture_engine (
                 S_WAIT_FRAME: begin
                     sdram_req <= 0;
                     if (frame_start_pulse) begin
+                        fifo_flush <= 1;   // vide la FIFO (pixels résiduels trame précédente)
                         wr_addr <= (buf_idx == 0) ? cam_buf0 : cam_buf1;
                         pix_cnt <= 0;
                         state <= S_CAPTURE;
