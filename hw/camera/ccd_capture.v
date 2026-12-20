@@ -79,28 +79,22 @@ module ccd_capture #(
                 // Détection début/fin de ligne
                 if (d5m_lval && !lval_prev) begin
                     in_line <= 1;
-                    x_cnt <= 0;
+                    x_cnt <= 0;          // reset ICI, et aucun autre x_cnt ce cycle
                     if (y_cnt < cfg_height)
                         line_start <= 1;
+                end else if (d5m_lval && d5m_fval) begin
+                    // Capture pixel si dans la zone active (pas au 1er clock de ligne)
+                    if (x_cnt < cfg_width && y_cnt < cfg_height) begin
+                        pixel_data  <= d5m_d;
+                        pixel_valid <= 1;
+                    end
+                    x_cnt <= x_cnt + 1;
                 end
                 if (!d5m_lval && lval_prev) begin
                     in_line <= 0;
                     if (y_cnt < cfg_height)
                         line_end <= 1;
-                end
-
-                // Capture pixel si dans la zone active
-                if (d5m_lval && d5m_fval &&
-                    x_cnt < cfg_width && y_cnt < cfg_height) begin
-                    pixel_data  <= d5m_d;
-                    pixel_valid <= 1;
-                    x_cnt <= x_cnt + 1;
-                end else if (d5m_lval && d5m_fval) begin
-                    x_cnt <= x_cnt + 1;
-                end
-
-                // Incrément ligne à la fin de LVAL
-                if (!d5m_lval && lval_prev) begin
+                    // Incrément ligne à la fin de LVAL
                     y_cnt <= y_cnt + 1;
                 end
             end
