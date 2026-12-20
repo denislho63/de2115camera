@@ -45,11 +45,12 @@ module ccd_capture #(
     reg [15:0] x_cnt, y_cnt;
     reg        in_frame, in_line;
     reg        fval_prev, lval_prev;
+    reg        wait_line;   // 1 après frame_start : attendre le 1er début de ligne
 
     always @(posedge pixclk or negedge rstn) begin
         if (!rstn) begin
             x_cnt <= 0; y_cnt <= 0;
-            in_frame <= 0; in_line <= 0;
+            in_frame <= 0; in_line <= 0; wait_line <= 0;
             pixel_data <= 0; pixel_valid <= 0;
             frame_start <= 0; line_start <= 0; line_end <= 0; frame_end <= 0;
             fval_prev <= 0; lval_prev <= 0;
@@ -66,6 +67,7 @@ module ccd_capture #(
                 in_frame <= 1;
                 y_cnt <= 0;
                 x_cnt <= 0;
+                wait_line <= 1;   // ne capturer qu'à partir du 1er début de ligne
                 frame_start <= 1;
             end
 
@@ -79,16 +81,17 @@ module ccd_capture #(
                 // Détection début/fin de ligne
                 if (d5m_lval && !lval_prev) begin
                     in_line <= 1;
-                    x_cnt <= 0;          // reset ICI, et aucun autre x_cnt ce cycle
+                    x_cnt <= 1;          // le 1er pixel (capturé ci-dessous) est déjà compté
+                    wait_line <= 0;       // début de ligne : on peut capturer
                     if (y_cnt < cfg_height)
                         line_start <= 1;
                     // Le 1er pixel de la ligne est capturé sur ce même clock
-                    if (d5m_fval && y_cnt < cfg_height) begin
+                    if (d5m_fval && y_cnt < cfg_height && !wait_line) begin
                         pixel_data  <= d5m_d;
                         pixel_valid <= 1;
                     end
-                end else if (d5m_lval && d5m_fval) begin
-                    // Capture pixel si dans la zone active
+                end else if (d5m_lval && d5m_fval && !wait_line) begin
+                    // Capture pixel si dans la zone active (x_cnt < width → 1280 px/ligne au total)
                     if (x_cnt < cfg_width && y_cnt < cfg_height) begin
                         pixel_data  <= d5m_d;
                         pixel_valid <= 1;
