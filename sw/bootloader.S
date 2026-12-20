@@ -63,6 +63,8 @@ str_testtag: .ascii "T=12345678"
     .byte 0
 str_cam: .ascii "CAP"
     .byte 0
+str_la: .ascii "LA"
+    .byte 0
 str_shw: .ascii "St"
     .byte 0
 
@@ -159,6 +161,11 @@ _start:
     lw   t1, 0(t0)
     andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
     beqz t1, autotest_camera   # KEY[1] enfoncée → auto-test
+    # ---- Analyseur logique : KEY[2] enfoncée au boot ----
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 4             # bit2 = KEY[2] (actif bas)
+    beqz t1, la_demo           # KEY[2] enfoncée → analyseur logique
     # Test affichage hors auto-test : ligne 2 via vga_puts (connu bon), ligne 3 via vga_tag_hex8
     li   a0, 0
     li   a1, 2
@@ -716,6 +723,119 @@ vga_th_store:
     ret
 
 # ============================================================================
+#  la_demo — Analyseur logique 16 voies (KEY[2] enfoncée au boot)
+#  Boucle tant que KEY[2] reste enfoncée : acquisition (trigger FVAL, bit 3)
+#  puis tracé du chronogramme sur le VGA (16 voies, y = 80 + b*12).
+# ============================================================================
+.equ LA_CTRL,  0x20000900
+.equ LA_STAT,  0x20000904
+.equ LA_COUNT, 0x20000908
+.equ LA_TRIG,  0x2000090C
+.equ LA_IDX,   0x20000910
+.equ LA_DATA,  0x20000914
+.equ LA_DEPTH, 1024
+
+la_demo:
+    li   a0, 0xB
+    call hex_show             # HEX=B : mode analyseur logique
+la_loop:
+    # efface les 8 lignes de texte
+    li   a0, 0
+la_clr_txt:
+    li   a1, 0
+    call vga_clear_line
+    addi a0, a0, 1
+    li   t0, 8
+    bltu a0, t0, la_clr_txt
+    # efface la zone chronogramme (lignes 8..47)
+    li   a0, 8
+la_clr_plot:
+    li   a1, 0
+    call vga_clear_line
+    addi a0, a0, 1
+    li   t0, 48
+    bltu a0, t0, la_clr_plot
+    # titre
+    li   a0, 0
+    li   a1, 0
+    la   a2, str_la
+    li   a3, 0x07E0
+    call vga_puts
+    # arme l'analyseur : TRIG = bit 3 (FVAL), puis CTRL=1
+    li   t0, LA_TRIG
+    li   t1, 3
+    sw   t1, 0(t0)
+    li   t0, LA_CTRL
+    li   t1, 1
+    sw   t1, 0(t0)
+    # attendre done (STATUS bit2), timeout ~8s
+    li   t3, 20000000
+la_wait:
+    beqz t3, la_render
+    li   t0, LA_STAT
+    lw   t1, 0(t0)
+    andi t1, t1, 4
+    bnez t1, la_render
+    addi t3, t3, -1
+    j    la_wait
+la_render:
+    li   t0, LA_COUNT
+    lw   s4, 0(t0)            # s4 = nombre d'échantillons
+    li   a0, 1
+    li   a1, 'N'
+    mv   a2, s4
+    call vga_tag_hex8
+    li   t0, LA_STAT
+    lw   a2, 0(t0)
+    li   a0, 2
+    li   a1, 'S'
+    call vga_tag_hex8
+    # tracé : pour i = 0..count-1, x = i*640/1024, pour b = 0..15 tracer le bit
+    li   s5, 0                # i
+la_plot_loop:
+    bgeu s5, s4, la_done_plot
+    li   t0, LA_IDX
+    sw   s5, 0(t0)
+    li   t0, LA_DATA
+    lw   s6, 0(t0)            # échantillon 16 bits
+    li   t1, 640
+    mul  t1, s5, t1
+    li   t2, LA_DEPTH
+    divu t1, t1, t2           # t1 = x
+    li   s7, 0                # b
+la_bit_loop:
+    li   t3, 16
+    bgeu s7, t3, la_next_sample
+    srl  t4, s6, s7
+    andi t4, t4, 1            # bit b
+    li   a1, 80
+    li   t5, 12
+    mul  t5, s7, t5
+    add  a1, a1, t5           # y = 80 + b*12
+    beqz t4, la_low
+    addi a1, a1, 2            # niveau haut
+    li   a2, 0xFFFF
+    j    la_do_plot
+la_low:
+    addi a1, a1, 9            # niveau bas
+    li   a2, 0x4208
+la_do_plot:
+    mv   a0, t1
+    call vga_plot
+    addi s7, s7, 1
+    j    la_bit_loop
+la_next_sample:
+    addi s5, s5, 1
+    j    la_plot_loop
+la_done_plot:
+    # reboucle si KEY[2] toujours enfoncée, sinon retour au boot normal
+    li   t0, 0x2000000C
+    lw   t1, 0(t0)
+    andi t1, t1, 4
+    beqz t1, la_loop
+    j    no_autotest
+
+# ============================================================================
 #  autotest_camera — Auto-test caméra (déclenché par KEY[1] enfoncé au boot)
 #  Boucle: capture image → compte pixels gris > 128 → affiche HEX0-3
 #  jusqu'à relâchement de KEY[1]. Papier noir/blanc devant caméra = test rapide.
@@ -991,6 +1111,11 @@ autotest_show:
     li   t0, 0x20000838
     lw   a2, 0(t0)
     call vga_tag_hex8
+    li   a0, 7
+    li   a1, 'L'
+    li   t0, 0x2000073C
+    lw   a2, 0(t0)
+    call vga_tag_hex8
     # ---- Colonne droite (col 12) ----
     li   a0, 0
     li   a1, 'P'
@@ -1034,6 +1159,12 @@ autotest_show:
     li   a0, 6
     li   a1, 'i'
     li   t0, 0x2000074C
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 7
+    li   a1, 'E'
+    li   t0, 0x20000740
     lw   a2, 0(t0)
     li   a3, 12
     call vga_tag_hex8c
@@ -1083,6 +1214,12 @@ autotest_show:
     li   a0, 7
     li   a1, 'C'
     li   t0, 0x20000738
+    lw   a2, 0(t0)
+    li   a3, 24
+    call vga_tag_hex8c
+    li   a0, 8
+    li   a1, 'b'
+    li   t0, 0x20000744
     lw   a2, 0(t0)
     li   a3, 24
     call vga_tag_hex8c
@@ -1161,12 +1298,12 @@ vga_plot:
     add  t3, t3, t0          # word addr
     lw   t4, 0(t3)
     andi t5, t1, 2
-    beqz t5, vga_plot_lo
+    beqz t5, lapx_lo
     slli a2, a2, 16
     li   t6, 0x0000FFFF
     and  t4, t4, t6
     j    vga_plot_or
-vga_plot_lo:
+lapx_lo:
     li   t6, 0xFFFF0000
     and  t4, t4, t6
 vga_plot_or:

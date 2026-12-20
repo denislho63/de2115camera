@@ -8,6 +8,7 @@
 //    HMI, LCD, UART, I2C, SPI, SD, USB, Caméra D5M.
 // ============================================================================
 `default_nettype none
+`include "la_config.v"   // LA_SAMPLE_DIV / LA_TRIG_BIT + module la_signals
 
 module soc_core (
     input  wire        clk_cpu,       // 50 MHz
@@ -104,7 +105,7 @@ module soc_core (
     wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
          sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
     wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
-    wire sel_uart_sys, sel_cam, sel_cam_eng, sel_sram, sel_flash;
+    wire sel_uart_sys, sel_cam, sel_cam_eng, sel_sram, sel_flash, sel_la;
 
     // BRAM
     wire [31:0] bram_rdata, bram_blk_rdata;
@@ -175,6 +176,9 @@ module soc_core (
     wire [3:0]  cam_sdram_wstrb;
     wire [31:0] cam_eng_rdata;
     wire        cam_eng_ready;
+    wire [31:0] la_rdata;
+    wire        la_ready;
+    wire [15:0] la_bus;
     wire [1:0]  cam_buf_status;
 
     //=======================================================
@@ -217,6 +221,7 @@ module soc_core (
     assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
     assign sel_cam     = (bus_addr >= 32'h2000_0700 && bus_addr < 32'h2000_0800);
     assign sel_cam_eng = (bus_addr >= 32'h2000_0800 && bus_addr < 32'h2000_0900);
+    assign sel_la      = (bus_addr >= 32'h2000_0900 && bus_addr < 32'h2000_0A00);
     assign sel_sram    = (bus_addr >= 32'h5000_0000 && bus_addr < 32'h5010_0000);  // SRAM 1 Mo
     assign sel_flash   = (bus_addr >= 32'h6000_0000 && bus_addr < 32'h6100_0000);  // Flash 16 Mo
 
@@ -471,6 +476,23 @@ module soc_core (
         .buffer_status(cam_buf_status)
     );
 
+    // ---- Analyseur logique 16 voies (la_config.v : choix des signaux) ----
+    la_signals u_la_sig (
+        .d5m_pixclk(D5M_PIXLCLK), .d5m_lval(D5M_LVAL), .d5m_fval(D5M_FVAL),
+        .d5m_strobe(D5M_STROBE), .d5m_sclk(D5M_SCLK), .d5m_sdata(D5M_SDATA),
+        .cam_frame_start(cam_frame_start), .cam_frame_end(cam_frame_end),
+        .cam_fb_valid(cam_fb_valid), .cam_sdram_req(cam_sdram_req),
+        .key1(KEY[1]),
+        .la_bus(la_bus)
+    );
+    logic_analyzer #(.DEPTH(1024), .SAMPLE_DIV(`LA_SAMPLE_DIV), .DEFAULT_TRIG(`LA_TRIG_BIT)) u_la (
+        .clk(clk_cpu), .rstn(rstn),
+        .la_bus(la_bus),
+        .reg_sel(sel_la), .reg_off(bus_addr[7:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(la_rdata), .reg_ready(la_ready)
+    );
+
     // ---- Read mux ----
     reg [31:0] bus_rdata_mux;
     always @(*) begin
@@ -494,6 +516,7 @@ module soc_core (
             sel_usb:       bus_rdata_mux = usb_rdata;
             sel_cam:       bus_rdata_mux = cam_rdata;
             sel_cam_eng:   bus_rdata_mux = cam_eng_rdata;
+            sel_la:        bus_rdata_mux = la_rdata;
             sel_irq:       bus_rdata_mux = irq_rdata;
             default:       bus_rdata_mux = 32'h0;
         endcase

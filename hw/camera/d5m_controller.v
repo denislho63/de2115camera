@@ -72,16 +72,27 @@ module d5m_controller (
     wire snapshot = ctrl_reg[2];
 
     // ---- ccd_capture ----
+    // Schéma d'échantillonnage identique à la démo Terasic de référence :
+    // entrées D5M enregistrées sur front montant de PIXLCLK, puis capture
+    // traitée sur front descendant (~PIXLCLK) pour un timing propre.
     wire [11:0] raw_data;
     wire        raw_valid, frame_start, line_start, line_end, frame_end;
     reg [15:0] x_pos, y_pos;
+    reg [11:0] r_d;
+    reg        r_lval, r_fval;
+
+    always @(posedge D5M_PIXLCLK) begin
+        r_d    <= D5M_D;
+        r_lval <= D5M_LVAL;
+        r_fval <= D5M_FVAL;
+    end
 
     ccd_capture #(.MAX_WIDTH(2592), .MAX_HEIGHT(1944)) u_ccd (
-        .pixclk(D5M_PIXLCLK),
+        .pixclk(~D5M_PIXLCLK),
         .rstn(rstn & ~soft_reset),
-        .d5m_d(D5M_D),
-        .d5m_lval(D5M_LVAL),
-        .d5m_fval(D5M_FVAL),
+        .d5m_d(r_d),
+        .d5m_lval(r_lval),
+        .d5m_fval(r_fval),
         .cfg_width(width_reg[15:0]),
         .cfg_height(height_reg[15:0]),
         .pixel_data(raw_data),
@@ -178,6 +189,13 @@ module d5m_controller (
     reg [31:0] frame_line_last; // lignes de la dernière trame
     reg [31:0] frame_fval_cnt;  // cycles FVAL=1 dans la trame courante
     reg [31:0] frame_fval_last; // cycles FVAL=1 de la dernière trame
+    reg [31:0] frame_lval_cnt;  // cycles LVAL=1 dans la trame courante (sonde)
+    reg [31:0] frame_lval_last; // cycles LVAL=1 de la dernière trame
+    reg [31:0] frame_lpulse_cnt;  // fronts montants LVAL dans la trame (sonde)
+    reg [31:0] frame_lpulse_last;
+    reg [31:0] frame_both_cnt;  // cycles LVAL&FVAL dans la trame (sonde)
+    reg [31:0] frame_both_last;
+    reg        r_lval_prev;
     always @(posedge D5M_PIXLCLK or negedge rstn) begin
         if (!rstn) begin
             frame_cnt <= 0; line_cnt <= 0;
@@ -186,8 +204,19 @@ module d5m_controller (
             frame_pix_cnt <= 0; frame_pix_last <= 0;
             frame_line_cnt <= 0; frame_line_last <= 0;
             frame_fval_cnt <= 0; frame_fval_last <= 0;
+            frame_lval_cnt <= 0; frame_lval_last <= 0;
+            frame_lpulse_cnt <= 0; frame_lpulse_last <= 0;
+            frame_both_cnt <= 0; frame_both_last <= 0;
+            r_lval_prev <= 0;
         end else begin
             pixclk_cnt <= pixclk_cnt + 1;
+            r_lval_prev <= r_lval;
+            if (r_lval) begin
+                frame_lval_cnt <= frame_lval_cnt + 1;
+                if (r_fval) frame_both_cnt <= frame_both_cnt + 1;
+            end
+            if (r_lval && !r_lval_prev)
+                frame_lpulse_cnt <= frame_lpulse_cnt + 1;
             if (D5M_FVAL) begin
                 fval_cnt <= fval_cnt + 1;
                 frame_fval_cnt <= frame_fval_cnt + 1;
@@ -197,6 +226,9 @@ module d5m_controller (
                 frame_pix_last <= frame_pix_cnt;
                 frame_line_last <= frame_line_cnt;
                 frame_fval_last <= frame_fval_cnt;
+                frame_lval_last <= frame_lval_cnt;
+                frame_lpulse_last <= frame_lpulse_cnt;
+                frame_both_last <= frame_both_cnt;
             end
             if (line_end) begin
                 line_cnt  <= line_cnt + 1;
@@ -207,6 +239,9 @@ module d5m_controller (
                 frame_pix_cnt <= 0;
                 frame_line_cnt <= 0;
                 frame_fval_cnt <= 0;
+                frame_lval_cnt <= 0;
+                frame_lpulse_cnt <= 0;
+                frame_both_cnt <= 0;
             end
             if (raw_valid) begin
                 pix_count <= pix_count + 1;
@@ -262,7 +297,10 @@ module d5m_controller (
                     6'h0C: reg_rdata <= frame_pix_last;   // 0x30 pixels/trame
                     6'h0D: reg_rdata <= frame_line_last;  // 0x34 lignes/trame
                     6'h0E: reg_rdata <= frame_fval_last;  // 0x38 cycles FVAL/trame
-                    default: reg_rdata <= i2c_rdata; // 0x40+ → I2C config
+                    6'h0F: reg_rdata <= frame_lval_last;  // 0x3C cycles LVAL/trame
+                    6'h10: reg_rdata <= frame_lpulse_last;// 0x40 fronts LVAL/trame
+                    6'h11: reg_rdata <= frame_both_last;  // 0x44 cycles LVAL&FVAL/trame
+                    default: reg_rdata <= i2c_rdata; // 0x48+ → I2C config
                 endcase
                 reg_ready <= 1;
             end

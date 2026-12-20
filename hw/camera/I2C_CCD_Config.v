@@ -250,10 +250,10 @@ begin
 	10	:	LUT_DATA	<=	24'h100051;				//	set up PLL power on
 `ifdef VGA_640x480p60	
 	11	:	LUT_DATA	<=	24'h111f04;				//	PLL_m_Factor<<8+PLL_n_Divider
-	12	:	LUT_DATA	<=	24'h120001;				//	PLL_p1_Divider
+	12	:	LUT_DATA	<=	24'h120007;				//	PLL_p1_Divider=7 -> PCLK ~22 MHz
 `else
 	11	:	LUT_DATA	<=	24'h111805;				//	PLL_m_Factor<<8+PLL_n_Divider
-	12	:	LUT_DATA	<=	24'h120001;				//	PLL_p1_Divider
+	12	:	LUT_DATA	<=	24'h120007;				//	PLL_p1_Divider=7 -> PCLK ~22 MHz
 `endif
 	13	:	LUT_DATA	<=	24'h100053;				//	set USE PLL	 
 	14	:	LUT_DATA	<=	24'h980000;				//	disble calibration 	
