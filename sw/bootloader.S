@@ -1305,13 +1305,30 @@ autotest_copy_y:
     li   t2, 320              # 320 mots SRAM par ligne VGA
 autotest_copy_x:
     beqz t2, autotest_copy_y_next
+    # --- debug: HEX = {tag[15:14], t0[13:0]} avant chaque instruction mémoire ---
+    # tag 01=avant lw t3, 10=avant lw t4, 11=avant sw, 00=après sw
+    li   t6, HEX_BASE
+    slli a4, t0, 16; srli a4, a4, 18   # a4 = t0[13:0]
+    ori  a4, a4, 0x4000
+    sw   a4, 0(t6)
     lw   t3, 0(t0)            # mot caméra : {pix impaire, pix paire} — on prend la paire [15:0]
     slli t3, t3, 16; srli t3, t3, 16
+    li   t6, HEX_BASE
+    slli a4, t0, 16; srli a4, a4, 18
+    ori  a4, a4, 0x8000
+    sw   a4, 0(t6)
     lw   t4, 4(t0)            # mot caméra suivant : pix (4vx+2) en [15:0]
     slli t4, t4, 16; srli t4, t4, 16
     slli t4, t4, 16           # dans [31:16]
     or   t3, t3, t4           # {pix1, pix0}
+    li   t6, HEX_BASE
+    slli a4, t0, 16; srli a4, a4, 18
+    ori  a4, a4, 0xC000
+    sw   a4, 0(t6)
     sw   t3, 0(t1)
+    li   t6, HEX_BASE
+    slli a4, t0, 16; srli a4, a4, 18   # tag 00 = sw terminé
+    sw   a4, 0(t6)
     addi t0, t0, 8            # 2 mots caméra lus (4 pixels)
     addi t1, t1, 4            # 1 mot SRAM écrit
     addi t2, t2, -1

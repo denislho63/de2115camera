@@ -35,8 +35,17 @@ module sdram_controller #(
     output reg         DRAM_CS_N,
     output reg         DRAM_CKE,
     output reg  [3:0]  DRAM_DQM,
-    inout  wire [31:0] DRAM_DQ
+    inout  wire [31:0] DRAM_DQ,
+
+    // Debug (LEDs) : état interne au moment d'un blocage
+    output wire [3:0]  dbg_state,
+    output wire        dbg_req_pending,
+    output wire        dbg_access_active
 );
+
+    assign dbg_state         = state;
+    assign dbg_req_pending   = req_pending;
+    assign dbg_access_active = access_active;
 
     // ---- Sous-module init + refresh ----
     wire        init_done, refresh_busy;

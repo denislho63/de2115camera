@@ -224,6 +224,7 @@ module DE2115camera(
     wire resetn;
     wire [8:0] ledg_soc;   // LEDG venant du SoC (HMI)
     wire [17:0] ledr_soc; // LEDR venant du SoC (HMI)
+    wire [7:0] dbg_leds;  // sondes debug SDRAM → LEDR[17:10]
 
     assign clk_cpu = CLOCK_50;
 
@@ -276,13 +277,14 @@ module DE2115camera(
         .JTAG_TDO(JTAG_TDO), .JTAG_TRST_N(JTAG_TRST_N),
         .FL_ADDR(FL_ADDR), .FL_DQ(FL_DQ),
         .FL_CE_N(FL_CE_N), .FL_OE_N(FL_OE_N), .FL_WE_N(FL_WE_N),
-        .FL_RST_N(FL_RST_N), .FL_WP_N(FL_WP_N), .FL_RY(FL_RY)
+        .FL_RST_N(FL_RST_N), .FL_WP_N(FL_WP_N), .FL_RY(FL_RY),
+        .dbg_leds(dbg_leds)
     );
 
     // ---- Pass-through stubs pour ports non utilisés ----
     assign UART_RTS = UART_CTS;
     // LEDs : LEDG[8] = clignotant 1Hz (indépendant) OU HMI, les autres = HMI seul
-    assign LEDR = ledr_soc;
+    assign LEDR = ledr_soc | {dbg_leds, 10'b0};  // LEDR[17:10] = sondes debug SDRAM
     assign LEDG = {blink_1hz | ledg_soc[8], ledg_soc[7:0]};
     assign ENET0_GTX_CLK = ENET0_INT_N; assign ENET1_GTX_CLK = ENET1_INT_N;
     assign ENET0_MDC = ENET0_RX_COL; assign ENET1_MDC = ENET1_RX_COL;

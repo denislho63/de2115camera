@@ -80,7 +80,10 @@ module soc_core (
     output wire [22:0] FL_ADDR,
     inout  wire [7:0]  FL_DQ,
     output wire         FL_CE_N, FL_OE_N, FL_WE_N, FL_RST_N, FL_WP_N,
-    input  wire         FL_RY
+    input  wire         FL_RY,
+
+    // Debug LEDs (LEDR[17:10]) : sonde du chemin SDRAM en cas de blocage
+    output wire [7:0]  dbg_leds
 );
 
     //=======================================================
@@ -255,10 +258,14 @@ module soc_core (
         .sdram_ready(sdram_ready_100), .sdram_rdata(sdram_rdata_100)
     );
 
+    wire [3:0] sdram_dbg_state;
+    wire       sdram_dbg_pending, sdram_dbg_active;
     sdram_controller #(.CLK_FREQ_HZ(100_000_000)) u_sdram_ctrl (
         .clk(sdram_clk), .rstn(rstn),
         .req(sdram_req), .addr(sdram_addr), .wdata(sdram_wdata),
         .wstrb(sdram_wstrb), .ready(sdram_ready_100), .rdata(sdram_rdata_100),
+        .dbg_state(sdram_dbg_state), .dbg_req_pending(sdram_dbg_pending),
+        .dbg_access_active(sdram_dbg_active),
         .DRAM_ADDR(DRAM_ADDR), .DRAM_BA(DRAM_BA),
         .DRAM_CAS_N(DRAM_CAS_N), .DRAM_RAS_N(DRAM_RAS_N),
         .DRAM_WE_N(DRAM_WE_N), .DRAM_CS_N(DRAM_CS_N),
@@ -537,6 +544,12 @@ module soc_core (
     assign bus_ready = sel_sram  ? sram_ready :
                        sel_sdram ? sdram_ready    :
                        sel_flash ? flash_ready    : 1'b1;
+
+    // Sondes debug sur LEDR[17:10] (OR avec les LEDs HMI) :
+    // [17:14]=état FSM contrôleur SDRAM, [13]=req_pending, [12]=req 100MHz,
+    // [11]=ready contrôleur, [10]=requête CPU SDRAM (50 MHz)
+    assign dbg_leds = {sdram_dbg_state, sdram_dbg_pending, sdram_req,
+                      sdram_ready_100, bus_req && sel_sdram};
 
 endmodule
 `default_nettype wire
