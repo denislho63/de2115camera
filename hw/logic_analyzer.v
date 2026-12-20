@@ -105,11 +105,11 @@ module logic_analyzer #(
         end
     end
 
-    // ---- Port de lecture (synchrone) ----
+    // ---- Port de lecture (combinatoire : pas de off-by-one sur IDX→DATA) ----
     reg [$clog2(DEPTH)-1:0] idx_reg;
     reg [15:0] data_r;
-    always @(posedge clk) begin
-        data_r <= mem[idx_reg];
+    always @(*) begin
+        data_r = mem[idx_reg];
     end
 
     // ---- Registres MMIO ----

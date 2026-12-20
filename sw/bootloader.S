@@ -872,10 +872,10 @@ la_border_y:
     j    la_border_y
 la_border_done2:
     # tracé par colonne : x = 8..631 (marges pour les étiquettes 0..7 et 632..639)
-    # i = (x-8)*1024/624 ; voie b : y_base = 80 + b*16, fond BLANC
-    # niveau haut = 4 px en y_base+2..+5, niveau bas = 4 px en y_base+10..+13,
-    # front = ligne verticale ; tout en couleur de la voie = palette[b mod 4] :
-    # bleu, rouge, vert, noir
+    # i = (x-8)*1024/624 : 1024 échantillons sur 624 px ≈ 1,64 échantillon/px (monotone, i = 0..1022)
+    # voie b : y_base = 80 + b*16, fond BLANC ; niveau haut = 1 px en y_base+2,
+    # niveau bas = 1 px en y_base+10, front = ligne verticale 1 px ;
+    # couleur de la voie = palette[b mod 4] : bleu, rouge, vert, noir
     li   s4, LA_DEPTH         # s4 = profondeur (count max)
     li   s5, 8                # x
     li   s3, 0                # échantillon précédent
@@ -916,14 +916,7 @@ la_low:
     mv   a2, s0               # même couleur que le niveau haut
 la_do_plot:
     mv   a0, s5
-    call vga_plot             # bloc de 4 px de haut
-    addi a1, a1, 1
-    call vga_plot
-    addi a1, a1, 1
-    call vga_plot
-    addi a1, a1, 1
-    call vga_plot
-    addi a1, a1, -3
+    call vga_plot             # 1 seul pixel (haut : y_base+2, bas : y_base+10)
     # front vertical si le bit a changé (toute la hauteur de la voie)
     # t4/t5 ayant été écrasés par vga_plot, on recalcule le bit précédent depuis s3
     srl  t5, s3, s7
@@ -968,6 +961,9 @@ la_label_loop:
     li   a3, 0x0000           # noir, fond blanc conservé
     li   a0, 0                # début de ligne (x = 0..7)
     call la_num_char
+    li   a1, 10               # a1 est écrasé par la_num_char → recalculé
+    slli t1, s7, 1
+    add  a1, a1, t1
     li   a0, 79               # fin de ligne (x = 632..639)
     call la_num_char
     addi s7, s7, 1
