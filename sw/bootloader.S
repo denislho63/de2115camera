@@ -1315,11 +1315,13 @@ autotest_copy_x:
     addi t2, t2, -1
     j    autotest_copy_x
 autotest_copy_y_next:
-    # marqueur : HEX = lignes restantes (t5) toutes les 64 lignes — via t4, sans toucher à t0/t1
+    # marqueur : HEX = adresse source t0 (16 bits bas) toutes les 64 lignes — via t4
     andi t4, t5, 63
     bnez t4, autotest_copy_skip_mark
     li   t4, HEX_BASE
-    sw   t5, 0(t4)            # HEX = lignes restantes
+    slli t6, t0, 16
+    srli t6, t6, 16
+    sw   t6, 0(t4)            # HEX = t0[15:0] (adresse source courante)
 autotest_copy_skip_mark:
     li   t6, 2560
     add  t0, t0, t6           # saute la ligne caméra impaire (1280 px = 2560 octets)
