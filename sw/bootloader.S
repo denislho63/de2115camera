@@ -778,6 +778,10 @@ la_demo:
     sw   s7, 24(sp)
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
+    # Arme la capture caméra (start_capture) pour que la voie 7V (fb_valid) soit visible
+    li   t0, 0x20000700       # REG_CAM_CTRL
+    li   t1, 1
+    sw   t1, 0(t0)
 la_loop:
     # efface les 3 lignes de texte
     li   a0, 0
