@@ -736,6 +736,12 @@ vga_th_store:
 .equ LA_DEPTH, 1024
 
 la_demo:
+    addi sp, sp, -24
+    sw   s3, 0(sp)
+    sw   s4, 4(sp)
+    sw   s5, 8(sp)
+    sw   s6, 12(sp)
+    sw   s7, 16(sp)
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
 la_loop:
@@ -768,19 +774,42 @@ la_clr_plot:
     li   t0, LA_CTRL
     li   t1, 1
     sw   t1, 0(t0)
-    # attendre done (STATUS bit2), timeout ~8s
+    # attendre done (STATUS bit2), timeout ~8s ; si pas de trigger, repli
+    # en acquisition libre (TRIG=31) pour avoir quand même une trace
+    li   t0, LA_STAT
+    lw   t1, 0(t0)
+    andi t1, t1, 4
+    bnez t1, la_render
     li   t3, 20000000
 la_wait:
-    beqz t3, la_render
+    beqz t3, la_retry_free
     li   t0, LA_STAT
     lw   t1, 0(t0)
     andi t1, t1, 4
     bnez t1, la_render
     addi t3, t3, -1
     j    la_wait
+la_retry_free:
+    li   t0, LA_TRIG
+    li   t1, 31
+    sw   t1, 0(t0)
+    li   t0, LA_CTRL
+    li   t1, 1
+    sw   t1, 0(t0)
+    li   t3, 20000000
+la_wait2:
+    beqz t3, la_render
+    li   t0, LA_STAT
+    lw   t1, 0(t0)
+    andi t1, t1, 4
+    bnez t1, la_render
+    addi t3, t3, -1
+    j    la_wait2
 la_render:
     li   t0, LA_COUNT
     lw   s4, 0(t0)            # s4 = nombre d'échantillons
+    li   t0, HEX_BASE
+    sw   s4, 0(t0)            # HEX = count (16 bits bas sur HEX0-3)
     li   a0, 1
     li   a1, 'N'
     mv   a2, s4
@@ -790,28 +819,34 @@ la_render:
     li   a0, 2
     li   a1, 'S'
     call vga_tag_hex8
-    # tracé : pour i = 0..count-1, x = i*640/1024, pour b = 0..15 tracer le bit
-    li   s5, 0                # i
+    # tracé par colonne : pour x = 0..639, i = x*1024/640, on trace les 16 bits
+    # en y = 80 + b*12 + (bit ? 2 : 9), plus les fronts verticaux entre samples
+    li   s4, LA_DEPTH         # s4 = profondeur (count max)
+    li   s5, 0                # x
+    li   s3, 0                # échantillon précédent
 la_plot_loop:
-    bgeu s5, s4, la_done_plot
-    li   t0, LA_IDX
-    sw   s5, 0(t0)
-    li   t0, LA_DATA
-    lw   s6, 0(t0)            # échantillon 16 bits
-    li   t1, 640
+    li   t0, 640
+    bgeu s5, t0, la_done_plot
+    li   t1, LA_DEPTH
     mul  t1, s5, t1
-    li   t2, LA_DEPTH
-    divu t1, t1, t2           # t1 = x
+    li   t2, 640
+    divu t1, t1, t2           # t1 = i = x*1024/640
+    li   t0, LA_IDX
+    sw   t1, 0(t0)
+    li   t0, LA_DATA
+    lw   s6, 0(t0)            # échantillon courant (16 bits)
     li   s7, 0                # b
 la_bit_loop:
     li   t3, 16
     bgeu s7, t3, la_next_sample
     srl  t4, s6, s7
-    andi t4, t4, 1            # bit b
+    andi t4, t4, 1            # bit b courant
+    srl  t5, s3, s7
+    andi t5, t5, 1            # bit b précédent
     li   a1, 80
-    li   t5, 12
-    mul  t5, s7, t5
-    add  a1, a1, t5           # y = 80 + b*12
+    li   t6, 12
+    mul  t6, s7, t6
+    add  a1, a1, t6           # y de base = 80 + b*12
     beqz t4, la_low
     addi a1, a1, 2            # niveau haut
     li   a2, 0xFFFF
@@ -820,11 +855,32 @@ la_low:
     addi a1, a1, 9            # niveau bas
     li   a2, 0x4208
 la_do_plot:
-    mv   a0, t1
+    mv   a0, s5
     call vga_plot
+    # front vertical si le bit a changé
+    beq  t4, t5, la_no_edge
+    li   a1, 80
+    li   t6, 12
+    mul  t6, s7, t6
+    add  a1, a1, t6
+    addi a1, a1, 2           # y haut de la voie
+la_edge_loop:
+    li   t6, 80
+    li   t0, 12
+    mul  t0, s7, t0
+    add  t6, t6, t0
+    addi t6, t6, 9           # y bas de la voie
+    bgeu a1, t6, la_no_edge
+    mv   a0, s5
+    li   a2, 0xFFFF
+    call vga_plot
+    addi a1, a1, 1
+    j    la_edge_loop
+la_no_edge:
     addi s7, s7, 1
     j    la_bit_loop
 la_next_sample:
+    mv   s3, s6
     addi s5, s5, 1
     j    la_plot_loop
 la_done_plot:
@@ -833,6 +889,12 @@ la_done_plot:
     lw   t1, 0(t0)
     andi t1, t1, 4
     beqz t1, la_loop
+    lw   s3, 0(sp)
+    lw   s4, 4(sp)
+    lw   s5, 8(sp)
+    lw   s6, 12(sp)
+    lw   s7, 16(sp)
+    addi sp, sp, 24
     j    no_autotest
 
 # ============================================================================
