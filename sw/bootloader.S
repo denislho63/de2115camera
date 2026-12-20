@@ -782,6 +782,12 @@ la_demo:
     li   t0, 0x20000700       # REG_CAM_CTRL
     li   t1, 1
     sw   t1, 0(t0)
+    # Arme le moteur de capture (start|single|sw_trig) pour voir 8r (sdram_req) en live
+    li   t0, 0x20000820       # CAM_ENG_CTRL
+    li   t1, 0x10
+    sw   t1, 0(t0)
+    li   t1, 0x13
+    sw   t1, 0(t0)
 la_loop:
     # efface les 3 lignes de texte
     li   a0, 0
