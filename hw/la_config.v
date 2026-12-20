@@ -10,9 +10,17 @@
 `default_nettype none
 
 `define LA_SAMPLE_DIV 8       // horloge d'échantillonnage = 50 MHz / 8 = 6,25 MHz
+// Mode test : 1 = signaux générés en interne (compteur + toggles + walking-one)
+//             0 = vrais signaux D5M/caméra
+`define LA_TESTMODE 1
+`ifdef LA_TESTMODE
+`define LA_TRIG_BIT   31      // acquisition libre en mode test
+`else
 `define LA_TRIG_BIT   3       // trigger sur front montant de D5M_FVAL (bit 3)
+`endif
 
 module la_signals (
+    input  wire        clk_sys,
     input  wire        d5m_pixclk,
     input  wire        d5m_lval,
     input  wire        d5m_fval,
@@ -26,6 +34,27 @@ module la_signals (
     input  wire        key1,
     output wire [15:0] la_bus
 );
+`ifdef LA_TESTMODE
+    // ---- Générateur de signaux de test (clk_sys = 50 MHz) ----
+    // prescaler 16 bits ; cnt8 = prescaler[15:8] (incrément tous les 256 clk)
+    // bit8 = prescaler[10], bit9 = prescaler[8], bit10 = prescaler[6],
+    // bit11 = prescaler[4] (toggle rapide), bits15..12 = walking-one
+    reg [15:0] presc;
+    reg [3:0]  walk;
+    always @(posedge clk_sys) begin
+        presc <= presc + 1;
+        if (presc[11:0] == 12'hFFF)
+            walk <= {walk[2:0], walk[3]};
+    end
+    assign la_bus = {
+        walk,             // bits 15..12 : walking-one (1 bit à 1 qui tourne)
+        presc[4],         // bit 11 : toggle rapide
+        presc[6],         // bit 10
+        presc[8],         // bit  9
+        presc[10],        // bit  8
+        presc[15:8]       // bits  7..0 : compteur 8 bits
+    };
+`else
     assign la_bus = {
         4'b0000,        // bits 15..12 : libres
         key1,           // bit 11
@@ -41,6 +70,7 @@ module la_signals (
         d5m_pixclk,     // bit  1
         1'b0            // bit  0 : libre
     };
+`endif
 endmodule
 
 `default_nettype wire

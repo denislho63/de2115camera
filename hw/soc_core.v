@@ -478,6 +478,7 @@ module soc_core (
 
     // ---- Analyseur logique 16 voies (la_config.v : choix des signaux) ----
     la_signals u_la_sig (
+        .clk_sys(clk_cpu),
         .d5m_pixclk(D5M_PIXLCLK), .d5m_lval(D5M_LVAL), .d5m_fval(D5M_FVAL),
         .d5m_strobe(D5M_STROBE), .d5m_sclk(D5M_SCLK), .d5m_sdata(D5M_SDATA),
         .cam_frame_start(cam_frame_start), .cam_frame_end(cam_frame_end),
