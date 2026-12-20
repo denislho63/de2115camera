@@ -279,7 +279,8 @@ module cam_capture_engine (
                     end else if (!start_capture) begin
                         state <= S_IDLE;
                     end else begin
-                        state <= S_ARMED;
+                        // mode continu : capture la trame suivante directement
+                        state <= S_WAIT_FRAME;
                     end
                 end
 

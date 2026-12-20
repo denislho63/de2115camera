@@ -1116,9 +1116,9 @@ autotest_i2c_done:
     sw   t1, 0(t0)
     li   t0, CAM_ENG_TIMER
     sw   zero, 0(t0)
-    # CTRL = start | single (bit0 | bit4 = 0x11)
+    # CTRL = start seul (bit0 = 0x01) : mode CONTINU, capture chaque trame
     li   t0, CAM_ENG_CTRL
-    li   t1, 0x11
+    li   t1, 0x01
     sw   t1, 0(t0)
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
@@ -1166,14 +1166,26 @@ autotest_loop:
     j    autotest_done         # les deux relâchés → fin
 autotest_stay:
 
-    # ---- Déclencher capture : d'abord désarme (0x10), puis arme+trigger (0x13) ----
-    li   t0, CAM_ENG_CTRL
-    li   t1, 0x10             # single, start=0 → désarme
-    sw   t1, 0(t0)
-    li   t1, 0x13             # start|single|sw_trig → arme + déclenche
-    sw   t1, 0(t0)
-
-    # ---- Attendre frame_done (STATUS bit2=done, sticky) ----
+    # ---- Mode continu : attendre frame_done (STATUS bit2=done, sticky) ----
+    # Le dernier buffer écrit = ~buf_idx (bit3 de STATUS) : on copie depuis ce buffer
+    li   t0, CAM_ENG_STATUS
+    lw   t1, 0(t0)
+    andi t1, t1, 8             # bit3 = buf_idx (buffer en cours) → dernier écrit = l'autre
+    li   t2, SDRAM_BASE
+    beqz t1, autotest_buf_set  # buf_idx=0 → dernier écrit = BUF1
+    j    autotest_buf0
+autotest_buf_set:
+    li   t2, CAMW
+    li   t3, CAMH
+    mul  t2, t2, t3
+    slli t2, t2, 1            # *2 octets
+    li   t3, SDRAM_BASE
+    add  t2, t2, t3           # t2 = BUF1
+    j    autotest_buf_done
+autotest_buf0:
+    li   t2, SDRAM_BASE       # dernier écrit = BUF0
+autotest_buf_done:
+    mv   s5, t2                # s5 = adresse du dernier buffer écrit
     li   t0, CAM_ENG_STATUS
     li   t3, 4000000          # timeout ~1s
 autotest_wait:
@@ -1186,9 +1198,9 @@ autotest_wait:
 
 autotest_count_pixels:
 
-    # ---- Compter pixels gris > 128 dans BUF0, sous-échantillonné 2x (640x480 sur 1280x960) ----
+    # ---- Compter pixels gris > 128 dans le dernier buffer écrit (s5), sous-échantillonné 2x ----
     # SDRAM : 2 pixels RGB565 par mot 32 bits (pair en [31:16], impair en [15:0])
-    li   t0, SDRAM_BASE       # adresse buffer
+    mv   t0, s5                # adresse du dernier buffer écrit
     li   t1, 480              # lignes VGA
     li   t3, 0                # compteur bruit
 autotest_cy:
@@ -1219,8 +1231,8 @@ autotest_disp:
     # ---- Copier SDRAM → SRAM (frame buffer VGA) avec sous-échantillonnage 2x ----
     # Caméra 1280x960 (2 pixels/mot 32 bits) → VGA 640x480 (2 pixels/mot 16 bits)
     # On saute les 72 premières lignes VGA (zone texte 9 lignes x 8 px)
-    # src = SDRAM_BASE + (2*72)*1280*2 octets (ligne caméra 144)
-    li   t0, SDRAM_BASE
+    # src = s5 (dernier buffer écrit) + (2*72)*1280*2 octets (ligne caméra 144)
+    mv   t0, s5
     li   t1, 72
     li   t2, CAMW
     mul  t1, t1, t2
