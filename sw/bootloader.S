@@ -126,7 +126,7 @@ la_col: .word 0x001F, 0xF800, 0x07E0, 0x0000       # bleu, rouge, vert, noir
 la_names:
     .word la_n0, la_n1, la_n2, la_n3, la_n4, la_n5, la_n6, la_n7
     .word la_n8, la_n9, la_nA, la_nB, la_nC, la_nD, la_nE, la_nF
-la_n0:  .asciz "0 "    # bit 0 : libre
+la_n0:  .asciz "0p"    # pixel_valid (ccd_capture)
 la_n1:  .asciz "1P"    # PIXLCLK
 la_n2:  .asciz "2L"    # LVAL
 la_n3:  .asciz "3F"    # FVAL (trigger)
@@ -138,10 +138,10 @@ la_n8:  .asciz "8r"    # SDRAM req
 la_n9:  .asciz "9K"    # SCLK (clock SCCB)
 la_nA:  .asciz "AD"    # SDATA
 la_nB:  .asciz "BK"    # KEY[1]
-la_nC:  .asciz "C "    # bits 12-15 : libres
-la_nD:  .asciz "D "
-la_nE:  .asciz "E "
-la_nF:  .asciz "F "
+la_nC:  .asciz "Ci"    # bit 12 : in_frame
+la_nD:  .asciz "Dt"    # bit 13 : y_cnt[0]
+la_nE:  .asciz "E8"    # bit 14 : x_cnt[15]
+la_nF:  .asciz "FL"    # bit 15 : line_start (pulse)
 
 
     .section .text.boot

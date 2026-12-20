@@ -180,6 +180,7 @@ module soc_core (
     wire        la_ready;
     wire [15:0] la_bus;
     wire [1:0]  cam_buf_status;
+    wire [4:0]  ccd_dbg;
 
     //=======================================================
     //  Instanciations
@@ -456,7 +457,8 @@ module soc_core (
         .D5M_XCLKIN(),  // déjà géré par le wrapper
         .d5m_xclk(d5m_xclk),
         .fb_data(cam_fb_data), .fb_valid(cam_fb_valid),
-        .fb_addr(cam_fb_addr), .fb_ready(1'b1)
+        .fb_addr(cam_fb_addr), .fb_ready(1'b1),
+        .ccd_dbg(ccd_dbg)
     );
 
     // ---- Moteur de capture caméra → SDRAM double buffer ----
@@ -484,7 +486,7 @@ module soc_core (
         .d5m_strobe(D5M_STROBE), .d5m_sclk(D5M_SCLK), .d5m_sdata(D5M_SDATA),
         .cam_frame_start(cam_frame_start), .cam_frame_end(cam_frame_end),
         .cam_fb_valid(cam_fb_valid), .cam_sdram_req(cam_sdram_req),
-        .key1(KEY[1]),
+        .key1(KEY[1]), .ccd_dbg(ccd_dbg),
         .la_bus(la_bus)
     );
     logic_analyzer #(.DEPTH(1024), .SAMPLE_DIV(`LA_SAMPLE_DIV), .DEFAULT_TRIG(`LA_TRIG_BIT)) u_la (

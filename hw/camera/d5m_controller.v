@@ -57,7 +57,8 @@ module d5m_controller (
     output wire [15:0] fb_data,
     output wire        fb_valid,
     output wire [31:0] fb_addr,
-    input  wire        fb_ready
+    input  wire        fb_ready,
+    output wire [4:0]  ccd_dbg
 );
 
     // ---- Registres internes ----
@@ -100,7 +101,8 @@ module d5m_controller (
         .frame_start(frame_start),
         .line_start(line_start),
         .line_end(line_end),
-        .frame_end(frame_end)
+        .frame_end(frame_end),
+        .dbg(ccd_dbg)
     );
 
     // Compteur x/y pour raw2rgb

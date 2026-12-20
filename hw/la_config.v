@@ -32,6 +32,7 @@ module la_signals (
     input  wire        cam_fb_valid,
     input  wire        cam_sdram_req,
     input  wire        key1,
+    input  wire [4:0]  ccd_dbg,   // {line_start, x_cnt[15], y_cnt[0], in_frame, pixel_valid}
     output wire [15:0] la_bus
 );
 `ifdef LA_TESTMODE
@@ -56,7 +57,10 @@ module la_signals (
     };
 `else
     assign la_bus = {
-        4'b0000,        // bits 15..12 : libres
+        ccd_dbg[4],     // bit 15 : line_start (pulse)
+        ccd_dbg[3],     // bit 14 : x_cnt[15]
+        ccd_dbg[2],     // bit 13 : y_cnt[0]
+        ccd_dbg[1],     // bit 12 : in_frame
         key1,           // bit 11
         d5m_sdata,      // bit 10
         d5m_sclk,       // bit  9
@@ -68,7 +72,7 @@ module la_signals (
         d5m_fval,       // bit  3  <- trigger par défaut
         d5m_lval,       // bit  2
         d5m_pixclk,     // bit  1
-        1'b0            // bit  0 : libre
+        ccd_dbg[0]      // bit  0 : pixel_valid
     };
 `endif
 endmodule

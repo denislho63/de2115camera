@@ -37,8 +37,10 @@ module ccd_capture #(
     output reg         frame_start,   // pulse 1 cycle en début de frame
     output reg         line_start,    // pulse 1 cycle en début de ligne
     output reg         line_end,      // pulse 1 cycle en fin de ligne
-    output reg         frame_end      // pulse 1 cycle en fin de frame
+    output reg         frame_end,     // pulse 1 cycle en fin de frame
+    output wire [4:0]   dbg            // {line_start, x_cnt[15], y_cnt[0], in_frame, pixel_valid_now}
 );
+    assign dbg = {line_start, x_cnt[15], y_cnt[0], in_frame, pixel_valid};
 
     reg [15:0] x_cnt, y_cnt;
     reg        in_frame, in_line;
