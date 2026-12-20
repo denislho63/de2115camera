@@ -220,8 +220,9 @@ module cam_capture_engine (
 
                 S_ARMED: begin
                     sdram_req <= 0;
-                    // Attente d'un trigger
-                    if (sw_trig_pulse || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
+                    // Attente d'un trigger (niveau sw_trigger accepté : pas de front requis,
+                    // sinon on peut rater le pulse si CTRL est écrit avant d'entrer en S_ARMED)
+                    if (sw_trigger || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
                         frame_done_sticky <= 0;  // clear done au nouveau trigger
                         state <= S_WAIT_FRAME;   // attend le prochain début de trame
                     end
