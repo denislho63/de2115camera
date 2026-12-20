@@ -117,6 +117,11 @@ font_lut:
     .word font_eq
     .word font_T, font_P, font_V, font_K, font_p, font_L
 
+# Palette voies analyseur logique : 4 couleurs alternées de ligne en ligne.
+# Noir remplacé par jaune (invisible sur fond noir).
+la_col_hi: .word 0x001F, 0xF800, 0x07E0, 0xFFE0   # bleu, rouge, vert, jaune (niveau haut / fronts)
+la_col_lo: .word 0x0010, 0x8000, 0x0380, 0x8880   # mêmes teintes atténuées (niveau bas)
+
 
     .section .text.boot
 
@@ -729,8 +734,9 @@ vga_th_store:
 
 # ============================================================================
 #  la_demo — Analyseur logique 16 voies (KEY[2] enfoncée au boot)
-#  Boucle tant que KEY[2] reste enfoncée : acquisition (trigger FVAL, bit 3)
-#  puis tracé du chronogramme sur le VGA (16 voies, y = 80 + b*12).
+#  Acquisition (trigger libre en mode test) puis tracé du chronogramme sur VGA :
+#  16 voies, y = 80 + b*16, couleurs alternées bleu/rouge/vert/jaune,
+#  numéro de voie en début et fin de ligne. Monocoup : KEY[2] = nouvelle acquisition.
 # ============================================================================
 .equ LA_CTRL,  0x20000900
 .equ LA_STAT,  0x20000904
@@ -741,12 +747,14 @@ vga_th_store:
 .equ LA_DEPTH, 1024
 
 la_demo:
-    addi sp, sp, -24
-    sw   s3, 0(sp)
-    sw   s4, 4(sp)
-    sw   s5, 8(sp)
-    sw   s6, 12(sp)
-    sw   s7, 16(sp)
+    addi sp, sp, -32
+    sw   s0, 0(sp)
+    sw   s1, 4(sp)
+    sw   s3, 8(sp)
+    sw   s4, 12(sp)
+    sw   s5, 16(sp)
+    sw   s6, 20(sp)
+    sw   s7, 24(sp)
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
 la_loop:
@@ -843,19 +851,22 @@ la_border_y:
     addi s5, s5, 1
     j    la_border_y
 la_border_done2:
-    # tracé par colonne : pour x = 0..639, i = x*1024/640, on trace les 16 bits
-    # voie b : y_base = 80 + b*16 ; niveau haut = 4 px en y_base+2..+5 (blanc)
-    #          niveau bas = 4 px en y_base+10..+13 (gris) ; front = ligne verticale
+    # tracé par colonne : x = 8..631 (marges pour les étiquettes 0..7 et 632..639)
+    # i = (x-8)*1024/624 ; voie b : y_base = 80 + b*16
+    # niveau haut = 4 px en y_base+2..+5 (couleur vive de la voie)
+    # niveau bas  = 4 px en y_base+10..+13 (teinte atténuée) ; front = ligne verticale
+    # couleur de la voie = palette[b mod 4] : bleu, rouge, vert, jaune
     li   s4, LA_DEPTH         # s4 = profondeur (count max)
-    li   s5, 0                # x
+    li   s5, 8                # x
     li   s3, 0                # échantillon précédent
 la_plot_loop:
-    li   t0, 640
+    li   t0, 632
     bgeu s5, t0, la_done_plot
     li   t1, LA_DEPTH
-    mul  t1, s5, t1
-    li   t2, 640
-    divu t1, t1, t2           # t1 = i = x*1024/640
+    addi t2, s5, -8
+    mul  t1, t2, t1
+    li   t2, 624
+    divu t1, t1, t2           # t1 = i = (x-8)*1024/624
     li   t0, LA_IDX
     sw   t1, 0(t0)
     li   t0, LA_DATA
@@ -864,6 +875,14 @@ la_plot_loop:
 la_bit_loop:
     li   t3, 16
     bgeu s7, t3, la_next_sample
+    andi t3, s7, 3            # indice couleur = b mod 4
+    slli t3, t3, 2
+    la   t0, la_col_hi
+    add  t0, t0, t3
+    lw   s0, 0(t0)            # s0 = couleur vive (haut / front)
+    la   t0, la_col_lo
+    add  t0, t0, t3
+    lw   s1, 0(t0)            # s1 = teinte atténuée (bas)
     srl  t4, s6, s7
     andi t4, t4, 1            # bit b courant
     srl  t5, s3, s7
@@ -874,11 +893,11 @@ la_bit_loop:
     add  a1, a1, t6           # y_base = 80 + b*16
     beqz t4, la_low
     addi a1, a1, 2            # niveau haut : y_base+2
-    li   a2, 0xFFFF
+    mv   a2, s0
     j    la_do_plot
 la_low:
     addi a1, a1, 10           # niveau bas : y_base+10
-    li   a2, 0x4208
+    mv   a2, s1
 la_do_plot:
     mv   a0, s5
     call vga_plot             # bloc de 4 px de haut
@@ -904,7 +923,7 @@ la_edge_loop:
     addi t6, t6, 13          # y bas de la voie
     bgeu a1, t6, la_no_edge
     mv   a0, s5
-    li   a2, 0xFFFF
+    mv   a2, s0
     call vga_plot
     addi a1, a1, 1
     j    la_edge_loop
@@ -918,6 +937,36 @@ la_next_sample:
 la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
+    # étiquettes de voies : numéro (0-F) en début et fin de chaque ligne, couleur de la voie
+    li   s7, 0                # b
+la_label_loop:
+    li   t0, 16
+    bgeu s7, t0, la_labels_done
+    andi t1, s7, 3
+    slli t1, t1, 2
+    la   t0, la_col_hi
+    add  t0, t0, t1
+    lw   a3, 0(t0)            # couleur de l'étiquette
+    li   t0, 10
+    bltu s7, t0, la_lab_num
+    li   a2, 'A'
+    add  a2, a2, s7
+    addi a2, a2, -10          # 'A'..'F'
+    j    la_lab_put
+la_lab_num:
+    li   a2, '0'
+    add  a2, a2, s7           # '0'..'9'
+la_lab_put:
+    li   a1, 10
+    slli t1, s7, 1
+    add  a1, a1, t1           # ligne texte = 10 + 2b  (y = 80 + 16b)
+    li   a0, 0                # début de ligne (x = 0..7)
+    call vga_putchar
+    li   a0, 79               # fin de ligne (x = 632..639)
+    call vga_putchar
+    addi s7, s7, 1
+    j    la_label_loop
+la_labels_done:
     # mode monocoup : attendre un nouvel appui sur KEY[2] (front descendant bit2)
     li   t0, 0x2000000C
 la_wait_release:
@@ -929,12 +978,14 @@ la_wait_press:
     andi t1, t1, 4
     bnez t1, la_wait_press    # relâchée → attendre un nouvel appui
     j    la_loop              # appui détecté → nouvelle acquisition
-    lw   s3, 0(sp)
-    lw   s4, 4(sp)
-    lw   s5, 8(sp)
-    lw   s6, 12(sp)
-    lw   s7, 16(sp)
-    addi sp, sp, 24
+    lw   s0, 0(sp)
+    lw   s1, 4(sp)
+    lw   s3, 8(sp)
+    lw   s4, 12(sp)
+    lw   s5, 16(sp)
+    lw   s6, 20(sp)
+    lw   s7, 24(sp)
+    addi sp, sp, 32
     j    no_autotest
 
 # ============================================================================
