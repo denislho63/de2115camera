@@ -745,22 +745,9 @@ la_demo:
     li   a0, 0xB
     call hex_show             # HEX=B : mode analyseur logique
 la_loop:
-    # efface les 8 lignes de texte
+    # efface TOUT l'écran (supprime l'image résiduelle)
     li   a0, 0
-la_clr_txt:
-    li   a1, 0
-    call vga_clear_line
-    addi a0, a0, 1
-    li   t0, 8
-    bltu a0, t0, la_clr_txt
-    # efface la zone chronogramme (lignes 8..47)
-    li   a0, 8
-la_clr_plot:
-    li   a1, 0
-    call vga_clear_line
-    addi a0, a0, 1
-    li   t0, 48
-    bltu a0, t0, la_clr_plot
+    call vga_clear_screen
     # titre
     li   a0, 0
     li   a1, 0
