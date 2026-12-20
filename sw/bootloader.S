@@ -161,7 +161,11 @@ _start:
     lw   t1, 0(t0)
     andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
     beqz t1, autotest_camera   # KEY[1] enfoncée → auto-test
-    # ---- Analyseur logique : KEY[2] enfoncée au boot ----
+    # ---- Analyseur logique : SW[3]=1 OU KEY[2] enfoncée au boot ----
+    li   t0, 0x20000010        # REG_SW
+    lw   t1, 0(t0)
+    andi t1, t1, 8             # bit3 = SW[3]
+    bnez t1, la_demo           # SW[3]=1 → analyseur logique
     li   t0, 0x2000000C        # REG_KEY
     lw   t1, 0(t0)
     andi t1, t1, 4             # bit2 = KEY[2] (actif bas)
