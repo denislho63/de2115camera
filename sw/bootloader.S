@@ -1116,9 +1116,10 @@ autotest_i2c_done:
     sw   t1, 0(t0)
     li   t0, CAM_ENG_TIMER
     sw   zero, 0(t0)
-    # CTRL = start seul (bit0 = 0x01) : mode CONTINU, capture chaque trame
+    # CTRL = start | sw_trig (0x03), une seule fois : le 1er sw_trig_pulse lance
+    # S_ARMED → S_WAIT_FRAME, puis mode continu (S_DONE → S_WAIT_FRAME)
     li   t0, CAM_ENG_CTRL
-    li   t1, 0x01
+    li   t1, 0x03
     sw   t1, 0(t0)
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
