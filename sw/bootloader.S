@@ -806,11 +806,11 @@ la_render:
 la_border_x:
     li   t0, 640
     bgeu s5, t0, la_border_done
-    li   a0, s5
+    mv   a0, s5
     li   a1, 78
     li   a2, 0xFFFF
     call vga_plot
-    li   a0, s5
+    mv   a0, s5
     li   a1, 272
     li   a2, 0xFFFF
     call vga_plot
