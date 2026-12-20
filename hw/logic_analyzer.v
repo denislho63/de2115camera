@@ -64,6 +64,7 @@ module logic_analyzer #(
     // ---- FSM d'acquisition ----
     localparam S_IDLE = 2'd0, S_ARMED = 2'd1, S_CAP = 2'd2;
     reg [1:0] state;
+    reg       done_r;
     wire trig_hit = (trig_bit == 5'd31) ? 1'b1 :
                     (s2[trig_bit] && !sprev[trig_bit]);
 
@@ -72,13 +73,16 @@ module logic_analyzer #(
             state <= S_IDLE;
             waddr <= 0;
             count <= 0;
+            done_r <= 0;
         end else begin
             case (state)
                 S_IDLE: begin
-                    waddr <= 0;
-                    count <= 0;
-                    if (reg_sel && reg_we && reg_off[7:2] == 6'h00 && reg_wdata[0])
+                    if (reg_sel && reg_we && reg_off[7:2] == 6'h00 && reg_wdata[0]) begin
                         state <= S_ARMED;
+                        waddr <= 0;
+                        count <= 0;
+                        done_r <= 0;
+                    end
                     if (reg_sel && reg_we && reg_off[7:2] == 6'h00 && reg_wdata[1])
                         state <= S_IDLE;
                 end
@@ -91,8 +95,10 @@ module logic_analyzer #(
                         mem[waddr] <= s2;
                         waddr <= waddr + 1;
                         count <= count + 1;
-                        if (waddr == DEPTH-1)
+                        if (waddr == DEPTH-1) begin
                             state <= S_IDLE;
+                            done_r <= 1;
+                        end
                     end
                 end
             endcase
@@ -126,7 +132,7 @@ module logic_analyzer #(
             end else if (reg_sel && !reg_we) begin
                 case (reg_off[7:2])
                     6'h00: reg_rdata <= {31'h0, (state != S_IDLE)};        // 0x00
-                    6'h01: reg_rdata <= {29'h0, (state == S_IDLE && count != 0), state}; // 0x04 STATUS
+                    6'h01: reg_rdata <= {29'h0, done_r, state};               // 0x04 STATUS : bit2=done (sticky)
                     6'h02: reg_rdata <= count;                              // 0x08 COUNT
                     6'h03: reg_rdata <= {27'h0, trig_bit};                  // 0x0C TRIG
                     6'h05: reg_rdata <= {16'h0, data_r};                    // 0x14 DATA

@@ -769,7 +769,7 @@ la_loop:
     li   a0, 1
     call hex_show             # HEX=1 : armé
     # attendre done (STATUS bit2), timeout ~5s
-    li   t3, 20000000
+    li   t3, 5000000
 la_wait:
     beqz t3, la_render
     li   t0, LA_STAT
