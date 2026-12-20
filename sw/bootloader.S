@@ -118,9 +118,8 @@ font_lut:
     .word font_T, font_P, font_V, font_K, font_p, font_L
 
 # Palette voies analyseur logique : 4 couleurs alternées de ligne en ligne.
-# Noir remplacé par jaune (invisible sur fond noir).
-la_col_hi: .word 0x001F, 0xF800, 0x07E0, 0xFFE0   # bleu, rouge, vert, jaune (niveau haut / fronts)
-la_col_lo: .word 0x0010, 0x8000, 0x0380, 0x8880   # mêmes teintes atténuées (niveau bas)
+# Bandes en blanc donc le noir est visible.
+la_col: .word 0x001F, 0xF800, 0x07E0, 0x0000       # bleu, rouge, vert, noir
 
 
     .section .text.boot
@@ -766,17 +765,38 @@ la_clr_txt:
     addi a0, a0, 1
     li   t0, 3
     bltu a0, t0, la_clr_txt
-    # remplissage rapide (sw directs) de la zone chronogramme : y 80..335, noir
+    # remplissage rapide (sw directs) de la zone chronogramme : y 80..335, BLANC
     # adresse = 0x50000000 + 80*1280 = 0x50019000, nb mots = 256*320 = 81920
     li   t0, 0x50019000
     li   t1, 81920
+    li   t2, -1               # 0xFFFFFFFF = 2 pixels blancs
 la_fill:
     beqz t1, la_fill_done
-    sw   zero, 0(t0)
+    sw   t2, 0(t0)
     addi t0, t0, 4
     addi t1, t1, -1
     j    la_fill
 la_fill_done:
+    # séparateurs noirs 1 px entre les bandes : y = 95,111,...,319 ; 320 mots (640 px) chacun
+    li   t1, 95               # y
+la_sep_loop:
+    li   t3, 320
+    bgeu t1, t3, la_sep_done  # tant que y < 320
+    li   t0, 0x50000000
+    li   t3, 1280
+    mul  t3, t1, t3
+    add  t0, t0, t3           # adresse ligne y
+    li   t3, 320              # 320 mots = 640 px noirs
+la_sep_row:
+    beqz t3, la_sep_next
+    sw   zero, 0(t0)
+    addi t0, t0, 4
+    addi t3, t3, -1
+    j    la_sep_row
+la_sep_next:
+    addi t1, t1, 16
+    j    la_sep_loop
+la_sep_done:
     # titre
     li   a0, 0
     li   a1, 0
@@ -852,10 +872,10 @@ la_border_y:
     j    la_border_y
 la_border_done2:
     # tracé par colonne : x = 8..631 (marges pour les étiquettes 0..7 et 632..639)
-    # i = (x-8)*1024/624 ; voie b : y_base = 80 + b*16
-    # niveau haut = 4 px en y_base+2..+5 (couleur vive de la voie)
-    # niveau bas  = 4 px en y_base+10..+13 (teinte atténuée) ; front = ligne verticale
-    # couleur de la voie = palette[b mod 4] : bleu, rouge, vert, jaune
+    # i = (x-8)*1024/624 ; voie b : y_base = 80 + b*16, fond BLANC
+    # niveau haut = 4 px en y_base+2..+5, niveau bas = 4 px en y_base+10..+13,
+    # front = ligne verticale ; tout en couleur de la voie = palette[b mod 4] :
+    # bleu, rouge, vert, noir
     li   s4, LA_DEPTH         # s4 = profondeur (count max)
     li   s5, 8                # x
     li   s3, 0                # échantillon précédent
@@ -877,12 +897,10 @@ la_bit_loop:
     bgeu s7, t3, la_next_sample
     andi t3, s7, 3            # indice couleur = b mod 4
     slli t3, t3, 2
-    la   t0, la_col_hi
+    la   t0, la_col
     add  t0, t0, t3
-    lw   s0, 0(t0)            # s0 = couleur vive (haut / front)
-    la   t0, la_col_lo
-    add  t0, t0, t3
-    lw   s1, 0(t0)            # s1 = teinte atténuée (bas)
+    lw   s0, 0(t0)            # s0 = couleur de la voie (haut / bas / fronts)
+    mv   s1, s0
     srl  t4, s6, s7
     andi t4, t4, 1            # bit b courant
     srl  t5, s3, s7
@@ -937,33 +955,20 @@ la_next_sample:
 la_done_plot:
     li   a0, 4
     call hex_show             # HEX=4 : tracé terminé
-    # étiquettes de voies : numéro (0-F) en début et fin de chaque ligne, couleur de la voie
+    # étiquettes de voies : numéro (0-F) en début ET fin de chaque ligne, noir sur bande blanche
     li   s7, 0                # b
 la_label_loop:
     li   t0, 16
     bgeu s7, t0, la_labels_done
-    andi t1, s7, 3
-    slli t1, t1, 2
-    la   t0, la_col_hi
-    add  t0, t0, t1
-    lw   a3, 0(t0)            # couleur de l'étiquette
-    li   t0, 10
-    bltu s7, t0, la_lab_num
-    li   a2, 'A'
-    add  a2, a2, s7
-    addi a2, a2, -10          # 'A'..'F'
-    j    la_lab_put
-la_lab_num:
-    li   a2, '0'
-    add  a2, a2, s7           # '0'..'9'
-la_lab_put:
     li   a1, 10
     slli t1, s7, 1
     add  a1, a1, t1           # ligne texte = 10 + 2b  (y = 80 + 16b)
+    mv   a2, s7               # index glyphe = b (0..15 = chiffres/hex)
+    li   a3, 0x0000           # noir, fond blanc conservé
     li   a0, 0                # début de ligne (x = 0..7)
-    call vga_putchar
+    call la_num_char
     li   a0, 79               # fin de ligne (x = 632..639)
-    call vga_putchar
+    call la_num_char
     addi s7, s7, 1
     j    la_label_loop
 la_labels_done:
@@ -1462,6 +1467,62 @@ lapx_lo:
 vga_plot_or:
     or   t4, t4, a2
     sw   t4, 0(t3)
+    ret
+
+# ---- la_num_char(a0=col, a1=line, a2=index font_lut 0..15, a3=color) — 8x8 px ----
+#  Ne touche PAS au fond (contrairement à vga_putchar) : pour étiquettes sur bande blanche.
+#  Clobber t0-t6, utilise/sauvegarde s0-s2.
+la_num_char:
+    addi sp, sp, -32
+    sw   ra, 0(sp)
+    sw   s0, 4(sp)
+    sw   s1, 8(sp)
+    sw   s2, 12(sp)
+    mv   s0, a0              # col
+    mv   s1, a1              # line
+    la   t0, font_lut
+    slli t1, a2, 2
+    add  t0, t0, t1
+    lw   s2, 0(t0)           # glyph ptr
+    li   t3, 0               # dy
+la_nc_row:
+    li   t4, 8
+    bgeu t3, t4, la_nc_done
+    add  t5, s2, t3
+    lbu  t5, 0(t5)           # bits de la ligne
+    li   t4, 0               # dx
+la_nc_col:
+    li   t6, 8
+    bgeu t4, t6, la_nc_nrow
+    li   t6, 7
+    sub  t6, t6, t4
+    srl  t6, t5, t6
+    andi t6, t6, 1
+    beqz t6, la_nc_skip
+    slli a0, s0, 3
+    add  a0, a0, t4          # x
+    slli a1, s1, 3
+    add  a1, a1, t3          # y
+    mv   a2, a3
+    sw   t3, 16(sp)
+    sw   t4, 20(sp)
+    sw   t5, 24(sp)
+    call vga_plot
+    lw   t3, 16(sp)
+    lw   t4, 20(sp)
+    lw   t5, 24(sp)
+la_nc_skip:
+    addi t4, t4, 1
+    j    la_nc_col
+la_nc_nrow:
+    addi t3, t3, 1
+    j    la_nc_row
+la_nc_done:
+    lw   ra, 0(sp)
+    lw   s0, 4(sp)
+    lw   s1, 8(sp)
+    lw   s2, 12(sp)
+    addi sp, sp, 32
     ret
 
 # ---- vga_putchar(a0=col, a1=line, a2=ascii, a3=color) — 8x8 pixels ----
