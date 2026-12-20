@@ -33,7 +33,8 @@ DE2_115_RISCV_PROJECT/
 ├── docs/
 │   ├── HARDWARE.md     ← Doc HW : modules, broches, PLL, ressources
 │   ├── SOFTWARE.md     ← Doc SW : bootloader, build, OpenOCD/GDB
-│   └── HAL.md          ← Doc HAL : API complète
+│   ├── HAL.md          ← Doc HAL : API complète
+│   └── LOGIC_ANALYZER.md ← Doc analyseur logique 16 voies (VALIDÉ)
 ├── hw/                 ← Modules Verilog (~30 fichiers)
 │   ├── DE2115camera.v  ← Top-level Quartus (wrapper: ports + PLL + reset + soc_core)
 │   ├── soc_core.v      ← Cœur SoC (CPU + bus + tous les périphériques)
@@ -52,6 +53,8 @@ DE2_115_RISCV_PROJECT/
 │   ├── usb/            ← usb_device_cy7c67200.v (CY7C67200 HPI)
 │   ├── vga/            ← vga_controller.v
 │   ├── camera/         ← d5m_controller.v, ccd_capture.v, raw2rgb.v, d5m_i2c_config.v (OV5640)
+│   ├── logic_analyzer.v ← Acquisition 16 voies 1024×16b @ 0x2000_0900 (VALIDÉ)
+│   └── la_config.v     ← Configuration LA (signaux sondés) — édité à la main, PAS dans le .qsf
 │   ├── boot_b0..3.hex  ← BRAM 32k initialisée avec le bootloader (généré par sw/build.cmd)
 │   └── ip/picorv32/    ← cloner : git clone https://github.com/YosysHQ/picorv32.git
 ├── sw/
@@ -84,6 +87,7 @@ DE2_115_RISCV_PROJECT/
 | `0x2000_0500` | 32 B | USB device CY7C67200 | ✅ | — |
 | `0x2000_0600` | 16 B | LCD HD44780 16×2 | ✅ | — |
 | `0x2000_0700` | 256 B | Caméra D5M OV5640 (config + capture engine) | ✅ | IRQ frame_done |
+| `0x2000_0900` | 32 B | **Analyseur logique 16 voies** (CTRL/STATUS/COUNT/TRIG/IDX/DATA) | ✅ | voir `docs/LOGIC_ANALYZER.md` |
 | `0x2000_0720` | CTRL/STATUS/W/H/BUF0/BUF1/TIMER/FRAME_CNT (capture engine) | ✅ | double buffer SDRAM |
 | `0x4000_0000` | 32 KB | 4 blocs BRAM 8KB (DMA rapide) | ✅ | — |
 | `0x5000_0000` | 1 MB | **SRAM** (frame buffer VGA + CPU) | ✅ muxé avec DMA VGA | `test_sram()` → `A` si KO |
@@ -145,10 +149,13 @@ Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 **Sélection boot** : `SW[0]=1` → tentative SD, `SW[0]=0` → UART (2s) → Flash → reset.
 **Ordre de fallback** : SD → UART (2s timeout) → Flash → reset.
 **Auto-test** : `SW[2]=1` ou `KEY[1]` enfoncée au boot → bypass SD/UART/Flash → boucle auto-test caméra (capture 640×480 → compte pixels gris>128 → HEX0-3 + VGA ligne0 `C=…`, ligne1 `F=…`) jusqu'à relâchement. ✅ Broches D5M ajoutées au QSF. Papier noir/blanc = test rapide. **VGA requis pour ce test** (affichage C=/F= + copie buffer caméra SDRAM→SRAM).
+**Analyseur logique** : `SW[3]=1` ou `KEY[2]` maintenue au boot (≥3 s après reset) → mode LA monocoup : chaque appui sur `KEY[2]` = acquisition + chronogramme VGA (16 voies, bandes blanches, couleurs bleu/rouge/vert/noir, étiquettes 0-F des 2 côtés, liste des noms en haut à droite). ✅ **VALIDÉ par l'utilisateur le 2026-12-20** — voir `docs/LOGIC_ANALYZER.md`.
 
 UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
 
-## 8. Tests en cours (2026-12-19)
+## 8. Tests en cours (2026-12-20)
+
+- ✅ **Analyseur logique 16 voies VALIDÉ** (2026-12-20) : acquisition 1024×16b @ 6,25 MHz, rendu VGA monocoup (KEY[2]), bandes blanches, signaux colorés, fronts exacts. Doc : `docs/LOGIC_ANALYZER.md`.
 
 - ✅ **VGA validé** : boot = `hex 1` → `vga_clear_screen(black)` → `hex 2` (1s) → readback SRAM[0] sur HEX → `vga_puts("Starting")` vert ligne 0. 3 bugs corrigés :
   1. `soc_core.v` : pont SRAM 32↔16 bits (un mot CPU = 2 accès sys LO+GAP+HI, impulsion `sram_ready` unique) — avant, seul le mot bas était écrit → bandes verticales 1px
@@ -209,6 +216,7 @@ Le `.sof` est généré dans `hw/` et copié à la racine du projet.
 - [x] **test_sram() OK** — bus_arbiter attend bus_ready, sram_interface latch+gel VGA
 - [x] **test_sdram() OK** — vrai ALTPLL, CDC toggle, bus_ready connecté
 - [x] **Séquence boot `1`→`3` validée** (SW[0]=0 → UART)
+- [x] **Analyseur logique 16 voies validé par l'utilisateur** (SW[3]/KEY[2], rendu VGA)
 - [ ] Boot UART end-to-end (marqueur + 64 Ko → SDRAM → `5`)
 - [ ] Boot SD end-to-end (SW[0]=1 + carte SD)
 - [ ] Firmware CY7C67200 USB CDC
@@ -257,4 +265,4 @@ App démo : `sw/cam_demo.c` — capture buffer 1→2 en alternance, compte bruit
 
 ---
 
-*Dernière mise à jour : 2026-12-19 — Toolchain RISC-V 14.2.0, build.cmd autonome, bus_arbiter FSM fix, démarrage BRAM OK (affiche 1), test SRAM en cours (affiche A)*
+*Dernière mise à jour : 2026-12-20 — Analyseur logique 16 voies validé par l'utilisateur (commit "Logic Analyser validated by user"), doc dédiée `docs/LOGIC_ANALYZER.md`. Prochaine étape : debug capture caméra D5M (MT9P006) avec l'analyseur en mode `LA_TESTMODE 0` (trigger sur FVAL).*

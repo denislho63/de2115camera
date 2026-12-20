@@ -137,6 +137,15 @@ Signaux D5M : `D5M_D[11:0]`, `D5M_PIXLCLK`, `D5M_LVAL`, `D5M_FVAL`, `D5M_STROBE`
 Frame buffer destination : adresse SDRAM configurable via `REG_CAM_FRAME_ADDR`.
 IRQ `IRQ_CAM_FRAME` (23) sur chaque fin de trame.
 
+### 3.7 Analyseur logique 16 voies (hw/logic_analyzer.v + hw/la_config.v)
+
+Acquisition de 16 signaux (`la_bus`, configuré dans `la_config.v`) à
+`clk_sys / LA_SAMPLE_DIV` (6,25 MHz), mémoire 1024 échantillons × 16 bits,
+registres MMIO @ `0x2000_0900` (CTRL/STATUS/COUNT/TRIG/IDX/DATA).
+Mode test interne (`LA_TESTMODE 1`) ou vrais signaux D5M (`LA_TESTMODE 0`,
+trigger sur FVAL). Rendu du chronogramme sur VGA par le CPU (voir
+`docs/LOGIC_ANALYZER.md`). ✅ Validé par l'utilisateur le 2026-12-20.
+
 ### 3.6 SRAM Interface (rtl/sram/sram_interface.v)
 
 Interface SRAM IS61WV51216 (frame buffer VGA) :

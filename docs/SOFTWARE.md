@@ -29,6 +29,10 @@
 ```
 Reset → ROM @ 0x0
   │
+  ├─ 0. Modes test prioritaires (bypass SD/UART/Flash) :
+  │    ├─ SW[2]=1 ou KEY[1] maintenu  → auto-test caméra (boucle infinie)
+  │    └─ SW[3]=1 ou KEY[2] maintenu (≥3 s) → analyseur logique (KEY[2] = nouvelle acquisition)
+  │
   ├─ 1. "RiscV\n"  (UART sys 460800)
   │
   ├─ 2. Tente SD card (timeout 100ms)

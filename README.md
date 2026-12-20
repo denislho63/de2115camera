@@ -52,7 +52,7 @@ Projet complet d'un **System-on-Chip (SoC)** open-source sur la carte
 | **Com.** | UART sys 460800, UART app 115200, I2C master+slave, SPI master+slave, SD card SPI, **USB device CY7C67200** |
 | **DMA** | 4 canaux, descripteurs chaînés, SDRAM↔SD↔BRAM↔SRAM |
 | **IRQ** | 32 lignes : 4 timers 32b, 8 GPIO edge, VGA vsync, UART, DMA, I2C, SPI, SD, Image |
-| **Debug** | JTAG TAP + DTM + Debug Module (RISC-V v0.13) + JTAG UART |
+| **Debug** | JTAG TAP + DTM + Debug Module (RISC-V v0.13) + JTAG UART + **Analyseur logique 16 voies** (SW[3]/KEY[2], rendu VGA) |
 | **HAL** | ~500 lignes C : HMI, UART, I2C, SPI, DMA, IRQ, timers, SD, graphics |
 
 ---
@@ -146,6 +146,8 @@ riscv64-unknown-elf-gdb firmware.elf
 | `0x2000_0400` | 128 B | IRQ controller + timers |
 | `0x2000_0500` | 32 B | **USB device CY7C67200** (HPI) |
 | `0x2000_0600` | 16 B | **LCD 16×2 HD44780** |
+| `0x2000_0700` | 256 B | Caméra D5M (config + capture engine) |
+| `0x2000_0900` | 32 B | **Analyseur logique 16 voies** (voir `docs/LOGIC_ANALYZER.md`) |
 | `0x4000_0000` | 32 KB | 4 blocs BRAM (8 KB chacun) |
 | `0x5000_0000` | 1 MB | SRAM frame buffer VGA (mappée) |
 
