@@ -1195,10 +1195,8 @@ autotest_stay:
 
     # ---- Mode continu : attendre un front montant de frame_done (STATUS bit2) ----
     # Le dernier buffer écrit est relu après le front (buf_idx a basculé dans S_DONE)
-    # ---- Déclencher une capture single-shot : désarme (0x10) puis arme+trig (0x13) ----
+    # ---- Déclencher une capture single-shot : arme+trig (0x13) ----
     li   t0, CAM_ENG_CTRL
-    li   t1, 0x10
-    sw   t1, 0(t0)
     li   t1, 0x13             # start|single|sw_trig → arme + déclenche
     sw   t1, 0(t0)
 
@@ -1276,6 +1274,10 @@ autotest_count_done:
     call hex_show             # HEX=C : comptage terminé
 
 autotest_disp:
+    # Désarme le moteur pendant la copie → plus de cam_req, le CPU lit la SDRAM librement
+    li   t0, CAM_ENG_CTRL
+    li   t1, 0x10             # single_shot, start=0 → désarmé
+    sw   t1, 0(t0)
     li   a0, 0xB
     call hex_show             # HEX=B : copie SDRAM→SRAM en cours
     mv   s4, t3              # sauvegarde du count (la copie clobbera t3)
