@@ -81,14 +81,17 @@ module ccd_capture #(
                 // Détection début/fin de ligne
                 if (d5m_lval && !lval_prev) begin
                     in_line <= 1;
-                    x_cnt <= 1;          // le 1er pixel (capturé ci-dessous) est déjà compté
                     wait_line <= 0;       // début de ligne : on peut capturer
                     if (y_cnt < cfg_height)
                         line_start <= 1;
                     // Le 1er pixel de la ligne est capturé sur ce même clock
+                    // (sauf si wait_line était encore à 1 : 1ère ligne après FVAL)
                     if (d5m_fval && y_cnt < cfg_height && !wait_line) begin
                         pixel_data  <= d5m_d;
                         pixel_valid <= 1;
+                        x_cnt <= 1;      // pixel 0 déjà compté
+                    end else begin
+                        x_cnt <= 0;      // on capturera à partir du prochain clock
                     end
                 end else if (d5m_lval && d5m_fval && !wait_line) begin
                     // Capture pixel si dans la zone active (x_cnt < width → 1280 px/ligne au total)
