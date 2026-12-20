@@ -100,6 +100,7 @@ module sdram_bus_if (
     reg req_prev_50;
     reg [31:0] addr_50, wdata_50;
     reg [3:0]  wstrb_50;
+    reg [15:0] stuck_cnt;   // watchdog : requête bloquée trop longtemps
 
     always @(posedge clk_sys or negedge rstn) begin
         if (!rstn) begin
@@ -107,16 +108,28 @@ module sdram_bus_if (
             req_active_50 <= 0;
             req_prev_50   <= 0;
             addr_50  <= 0; wdata_50 <= 0; wstrb_50 <= 0;
+            stuck_cnt <= 0;
         end else begin
             req_prev_50 <= m_req;
             if (m_req && !req_prev_50 && !req_active_50) begin
                 req_toggle_50 <= ~req_toggle_50;
                 req_active_50 <= 1;
+                stuck_cnt <= 0;
                 addr_50  <= m_addr;
                 wdata_50 <= m_wdata;
                 wstrb_50 <= m_wstrb;
             end
-            if (ack_edge) req_active_50 <= 0;
+            if (ack_edge) begin
+                req_active_50 <= 0;
+                stuck_cnt <= 0;
+            end else if (req_active_50) begin
+                stuck_cnt <= stuck_cnt + 1;
+                if (stuck_cnt > 1000) begin
+                    // watchdog : la requête n'a jamais été ackée → on re-émet le toggle
+                    req_toggle_50 <= ~req_toggle_50;
+                    stuck_cnt <= 0;
+                end
+            end
         end
     end
 
