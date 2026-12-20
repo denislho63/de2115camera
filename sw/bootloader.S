@@ -1305,9 +1305,14 @@ autotest_copy_y:
     li   t2, 320              # 320 mots SRAM par ligne VGA
 autotest_copy_x:
     beqz t2, autotest_copy_y_next
-    # --- TEST : motif dégradé par ligne (t3 = t5*257 en niveaux de gris) ---
-    slli t3, t5, 8
-    or   t3, t3, t5           # t3 = t5 * 0x101 → bande horizontale de luminosité croissante
+    # --- TEST : bandes horizontales alternées blanc/bleu (1 ligne VGA sur 2) ---
+    andi t3, t5, 1
+    beqz t3, test_white
+    li   t3, 0x001F           # bleu
+    j    test_pix
+test_white:
+    li   t3, 0xFFFF           # blanc
+test_pix:
     sw   t3, 0(t1)
     addi t0, t0, 8            # 2 mots caméra lus (4 pixels) — avance quand même
     addi t1, t1, 4            # 1 mot SRAM écrit
