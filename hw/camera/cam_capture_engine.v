@@ -304,7 +304,7 @@ module cam_capture_engine (
         if (!rstn) begin
             cam_ctrl <= 0; cam_width <= 1280; cam_height <= 960;
             cam_buf0 <= 32'h1000_0000;
-            cam_buf1 <= 32'h1000_0000 + (1280*960*2);  // 2 octets/pixel (2 pixels RGB565 par mot 32 bits)
+            cam_buf1 <= 32'h1000_0000 + (640*480*2);   // 2 octets/pixel (2 pixels RGB565 par mot 32 bits)
             cam_timer_ms <= 0;
             reg_rdata <= 0; reg_ready <= 0;
         end else begin
