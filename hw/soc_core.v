@@ -130,6 +130,7 @@ module soc_core (
     wire        sram_sys_ready;   // sortie brute de sram_interface (ack 16 bits)
     wire [15:0] sram_sys_rdata;   // donnée 16 bits brute de sram_interface
     reg  [2:0]  sram_br_st;       // 0=IDLE 1=LO 2=GAP 3=HI 4=DONE
+    reg  [1:0]  sram_gap_cnt;     // durée du GAP (relâchement de sys_req)
     reg  [18:0] sram_br_base;
     reg         sram_br_we;
     reg  [15:0] sram_br_wlo, sram_br_whi;
@@ -296,7 +297,7 @@ module soc_core (
 
     always @(posedge clk_cpu or negedge rstn) begin
         if (!rstn) begin
-            sram_br_st <= 3'd0; sram_br_base <= 0; sram_br_we <= 0;
+            sram_br_st <= 3'd0; sram_gap_cnt <= 0; sram_br_base <= 0; sram_br_we <= 0;
             sram_br_wlo <= 0; sram_br_whi <= 0;
             sram_br_rlo <= 0; sram_br_rhi <= 0; sram_br_done <= 0;
         end else begin
@@ -317,8 +318,13 @@ module soc_core (
                         sram_br_st  <= 3'd2;   // GAP : relâche sys_req 1 cycle
                     end
                 end
-                3'd2: begin // GAP : front montant de sys_req pour le mot haut
-                    sram_br_st <= 3'd3;
+                3'd2: begin // GAP : relâche sys_req 3 cycles (60 ns > période clk_vga 40 ns)
+                    // pour garantir que sram_interface (échantillonnage 25 MHz) voit
+                    // le front descendant puis le front montant du mot haut.
+                    if (sram_gap_cnt == 2'd2) begin
+                        sram_gap_cnt <= 0;
+                        sram_br_st   <= 3'd3;
+                    end else sram_gap_cnt <= sram_gap_cnt + 1;
                 end
                 3'd3: begin // accès mot haut (16 bits)
                     if (sram_sys_ready) begin

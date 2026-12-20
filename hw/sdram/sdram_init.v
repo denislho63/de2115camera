@@ -7,13 +7,13 @@
 //    3. AUTO REFRESH #1 (tRFC)
 //    4. AUTO REFRESH #2 (tRFC)
 //    5. LOAD MODE REGISTER (CL=2, BL=1) — 0x022
-//    6. init_done=1 → refresh périodique toutes les 15 µs
+//    6. init_done=1 → refresh périodique toutes les 7 µs (tREFI = 7,8 µs)
 // ============================================================================
 `default_nettype none
 
 module sdram_init #(
     parameter CLK_FREQ_HZ   = 100_000_000,
-    parameter REFRESH_US    = 15,
+    parameter REFRESH_US    = 7,   // tREFI = 7,8 µs (64 ms / 8192 rows) — 15 µs dépassait la rétention
     parameter T_RP_CYCLES   = 3,
     parameter T_RFC_CYCLES  = 7,
     parameter T_MRD_CYCLES  = 3
