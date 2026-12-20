@@ -67,15 +67,22 @@ module sdram_controller #(
     );
 
     // ---- FSM d'accès ----
-    localparam S_IDLE     = 4'd0;
-    localparam S_ACTIVATE = 4'd1;
-    localparam S_TRCD     = 4'd2;
-    localparam S_READ     = 4'd3;
-    localparam S_READ_WAIT= 4'd4;
-    localparam S_WRITE    = 4'd5;
+    // Row-hit : la ligne (row) reste ouverte entre deux accès ; PRECHARGE seulement
+    // au changement de ligne, ACTIVATE seulement si aucune ligne ouverte.
+    localparam S_IDLE      = 4'd0;
+    localparam S_PRE       = 4'd1;  // PRECHARGE (changement de ligne)
+    localparam S_TRCD      = 4'd2;  // attente tRCD après ACTIVATE
+    localparam S_READ      = 4'd3;
+    localparam S_READ_WAIT = 4'd4;
+    localparam S_WRITE     = 4'd5;
 
     reg [3:0]  state;
     reg [31:0] timer;
+
+    // Ligne actuellement ouverte dans la SDRAM
+    reg        row_open;
+    reg [12:0] open_row;
+    reg [1:0]  open_bank;
 
     // Latch de requête : req_pending = 1 si une requête est en file ou en cours.
     // Les registres *_pend forment une file de profondeur 1 : addr_lat (accès en
@@ -91,12 +98,14 @@ module sdram_controller #(
     wire [12:0] row_addr = addr_lat[24:12];
     wire [1:0]  bank_sel = addr_lat[26:25];
     wire [9:0]  col_addr = addr_lat[11:2];  // 10 bits colonne (32-bit bus)
-    // A10=1 → auto-precharge après read/write
-    wire [12:0] col_ap   = {2'b0, 1'b1, col_addr};
-    // Adresse de la requête en file (utilisée pour ACTIVATE au départ de S_IDLE,
-    // car addr_lat n'est chargé qu'au même front)
+    // A10=0 : pas d'auto-precharge, la ligne reste ouverte (row-hit)
+    wire [12:0] col_np   = {3'b0, col_addr};
+    // Adresse de la requête en file (utilisée pour les commandes émises depuis
+    // S_IDLE, car addr_lat n'est chargé qu'au même front)
     wire [12:0] row_pend = addr_pend[24:12];
     wire [1:0]  bank_pend = addr_pend[26:25];
+    wire [9:0]  col_pend = addr_pend[11:2];
+    wire [12:0] col_pend_np = {3'b0, col_pend};
 
     reg [31:0] dq_out;
     reg        dq_oe;
@@ -112,6 +121,7 @@ module sdram_controller #(
             ready <= 0;
             rdata <= 0;
             req_pending <= 0;
+            row_open <= 0; open_row <= 0; open_bank <= 0;
             addr_pend <= 0; wdata_pend <= 0; wstrb_pend <= 0;
             addr_lat <= 0; wdata_lat <= 0; wstrb_lat <= 0;
             dq_out <= 0; dq_oe <= 0;
@@ -142,36 +152,77 @@ module sdram_controller #(
                 DRAM_CKE   <= init_cmd_cke;
             end
 
+            // Un refresh auto ferme la ligne ouverte → on oublie le row-hit
+            if (!access_active) row_open <= 0;
+
             if (access_active) begin
                 case (state)
                     S_IDLE: begin
                         DRAM_CS_N <= 1; DRAM_RAS_N <= 1; DRAM_CAS_N <= 1; DRAM_WE_N <= 1;
                         dq_oe <= 0; DRAM_DQM <= 4'hF;
                         if (req_pending) begin
-                            state <= S_ACTIVATE;
-                            timer <= 0;
                             // Charge l'accès en file dans les registres actifs
                             addr_lat  <= addr_pend;
                             wdata_lat <= wdata_pend;
                             wstrb_lat <= wstrb_pend;
-                            // ACTIVATE (adresse de la requête en file)
-                            DRAM_CS_N  <= 0;
-                            DRAM_RAS_N <= 0;
-                            DRAM_CAS_N <= 1;
-                            DRAM_WE_N  <= 1;
-                            DRAM_ADDR  <= row_pend;
-                            DRAM_BA    <= bank_pend;
+                            timer <= 0;
+                            if (row_open && open_bank == bank_pend && open_row == row_pend) begin
+                                // ROW-HIT : commande READ/WRITE directe, sans ACTIVATE
+                                if (wstrb_pend != 0) begin
+                                    state <= S_WRITE;
+                                    DRAM_CS_N <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 0;
+                                    DRAM_ADDR <= col_pend_np; DRAM_BA <= bank_pend;
+                                    DRAM_DQM  <= ~wstrb_pend;
+                                    dq_out    <= wdata_pend;
+                                    dq_oe     <= 1;
+                                end else begin
+                                    state <= S_READ;
+                                    DRAM_CS_N <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 1;
+                                    DRAM_ADDR <= col_pend_np; DRAM_BA <= bank_pend;
+                                    DRAM_DQM  <= 4'h0;
+                                    dq_oe     <= 0;
+                                end
+                            end else if (row_open) begin
+                                // Changement de ligne : PRECHARGE ALL d'abord
+                                state <= S_PRE;
+                                row_open <= 0;
+                                DRAM_CS_N <= 0; DRAM_RAS_N <= 0; DRAM_CAS_N <= 1; DRAM_WE_N <= 0;
+                                DRAM_ADDR <= 13'b1_0000_0000_0000; // A10=1
+                            end else begin
+                                // ACTIVATE de la ligne de la requête en file
+                                state <= S_TRCD;
+                                row_open  <= 1;
+                                open_row  <= row_pend;
+                                open_bank <= bank_pend;
+                                DRAM_CS_N <= 0; DRAM_RAS_N <= 0; DRAM_CAS_N <= 1; DRAM_WE_N <= 1;
+                                DRAM_ADDR <= row_pend;
+                                DRAM_BA   <= bank_pend;
+                            end
                         end
                     end
 
-                    S_ACTIVATE: begin
+                    S_PRE: begin
+                        DRAM_CS_N <= 1; DRAM_RAS_N <= 1; DRAM_CAS_N <= 1; DRAM_WE_N <= 1;
+                        if (timer >= 2) begin   // tRP = 3 cycles
+                            timer <= 0;
+                            state <= S_TRCD;
+                            row_open  <= 1;
+                            open_row  <= row_pend;
+                            open_bank <= bank_pend;
+                            DRAM_CS_N <= 0; DRAM_RAS_N <= 0; DRAM_CAS_N <= 1; DRAM_WE_N <= 1;
+                            DRAM_ADDR <= row_pend;
+                            DRAM_BA   <= bank_pend;
+                        end else timer <= timer + 1;
+                    end
+
+                    S_TRCD: begin
                         DRAM_CS_N <= 1; DRAM_RAS_N <= 1;
                         if (timer >= T_RCD_CYCLES - 1) begin
                             timer <= 0;
                             if (wstrb_lat != 0) begin
                                 state <= S_WRITE;
                                 DRAM_CS_N  <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 0;
-                                DRAM_ADDR  <= {col_ap}; // A10=1 auto-precharge
+                                DRAM_ADDR  <= col_np;
                                 DRAM_BA    <= bank_sel;
                                 DRAM_DQM   <= ~wstrb_lat;
                                 dq_out     <= wdata_lat;
@@ -179,7 +230,7 @@ module sdram_controller #(
                             end else begin
                                 state <= S_READ;
                                 DRAM_CS_N  <= 0; DRAM_RAS_N <= 1; DRAM_CAS_N <= 0; DRAM_WE_N <= 1;
-                                DRAM_ADDR  <= {col_ap};
+                                DRAM_ADDR  <= col_np;
                                 DRAM_BA    <= bank_sel;
                                 DRAM_DQM   <= 4'h0;
                                 dq_oe      <= 0;

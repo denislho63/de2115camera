@@ -90,21 +90,21 @@ module cam_capture_engine (
     //  (pix_valid reste haut toute la ligne : pas de détection de front,
     //   chaque pixel pixclk est empilé dans la FIFO.)
     // ================================================================
-    localparam FIFO_DEPTH = 1024;
+    localparam FIFO_DEPTH = 2048;
     reg [15:0] fifo_mem [0:FIFO_DEPTH-1];
-    reg [10:0] wr_ptr_bin, wr_ptr_g;
-    reg [10:0] rd_ptr_bin, rd_ptr_g;
-    reg [10:0] rd_ptr_g_s1, rd_ptr_g_s2;   // vers domaine écriture
-    reg [10:0] wr_ptr_g_s1, wr_ptr_g_s2;   // vers domaine lecture
-    reg [10:0] wr_ptr_bin_s1, wr_ptr_bin_s2; // ptr binaire écriture, resynchronisé côté lecture
+    reg [11:0] wr_ptr_bin, wr_ptr_g;
+    reg [11:0] rd_ptr_bin, rd_ptr_g;
+    reg [11:0] rd_ptr_g_s1, rd_ptr_g_s2;   // vers domaine écriture
+    reg [11:0] wr_ptr_g_s1, wr_ptr_g_s2;   // vers domaine lecture
+    reg [11:0] wr_ptr_bin_s1, wr_ptr_bin_s2; // ptr binaire écriture, resynchronisé côté lecture
 
-    wire [10:0] wr_ptr_g_next = (wr_ptr_bin + 1) ^ ((wr_ptr_bin + 1) >> 1);
-    wire [10:0] rd_ptr_g_next = (rd_ptr_bin + 1) ^ ((rd_ptr_bin + 1) >> 1);
-    wire fifo_full  = (wr_ptr_g == {~rd_ptr_g_s2[10:9], rd_ptr_g_s2[8:0]});
+    wire [11:0] wr_ptr_g_next = (wr_ptr_bin + 1) ^ ((wr_ptr_bin + 1) >> 1);
+    wire [11:0] rd_ptr_g_next = (rd_ptr_bin + 1) ^ ((rd_ptr_bin + 1) >> 1);
+    wire fifo_full  = (wr_ptr_g == {{~rd_ptr_g_s2[11:10], rd_ptr_g_s2[9:0]}});
     wire fifo_empty = (rd_ptr_g == wr_ptr_g_s2);
     reg  fifo_rd;                  // pop (1 cycle) — piloté par le FSM
     reg  fifo_flush;                // 1 cycle : rd_ptr := wr_ptr (vide la FIFO)
-    wire [15:0] fifo_dout = fifo_mem[rd_ptr_bin[9:0]];
+    wire [15:0] fifo_dout = fifo_mem[rd_ptr_bin[10:0]];
 
     // écriture @ pix_clk
     always @(posedge pix_clk or negedge rstn) begin
@@ -114,7 +114,7 @@ module cam_capture_engine (
         end else begin
             rd_ptr_g_s1 <= rd_ptr_g; rd_ptr_g_s2 <= rd_ptr_g_s1;
             if (pix_valid && !fifo_full) begin
-                fifo_mem[wr_ptr_bin[9:0]] <= pix_data;
+                fifo_mem[wr_ptr_bin[10:0]] <= pix_data;
                 wr_ptr_bin <= wr_ptr_bin + 1;
                 wr_ptr_g   <= wr_ptr_g_next;
             end
