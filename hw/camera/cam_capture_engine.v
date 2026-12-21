@@ -37,6 +37,13 @@ module cam_capture_engine (
     // Triggers externes
     input  wire        ext_trig,      // GPIO (front montant = capture)
 
+    // Verrouillage SDRAM par le DMA (dma_xfer) : aucune demande d'image
+    // ne peut être déclenchée tant que le DMA est actif sur la SDRAM
+    input  wire        sdram_dma_lock,
+    // 1 pendant un cycle caméra SDRAM : de la demande (trigger accepté)
+    // jusqu'à la fin de l'écriture SDRAM de la trame
+    output wire        cam_sdram_busy,
+
     // Port SDRAM dédié (prioritaire)
     output reg         sdram_req,
     output reg  [31:0] sdram_addr,
@@ -186,6 +193,7 @@ module cam_capture_engine (
 
     assign buffer_status = buf_idx;
     assign frame_done_irq = frame_done_sticky;
+    assign cam_sdram_busy = (state == S_WAIT_FRAME) || (state == S_CAPTURE) || (state == S_DONE);
 
     // Taille image = width × height mots 32 bits (1 pixel RGB565 par mot, upper 16 bits = 0)
     wire [31:0] img_size_w = cam_width * cam_height;
@@ -223,8 +231,10 @@ module cam_capture_engine (
                 S_ARMED: begin
                     sdram_req <= 0;
                     // Attente d'un trigger (niveau sw_trigger accepté : pas de front requis,
-                    // sinon on peut rater le pulse si CTRL est écrit avant d'entrer en S_ARMED)
-                    if (sw_trigger || (enable_gpio && ext_trig_pulse) || timer_pulse) begin
+                    // sinon on peut rater le pulse si CTRL est écrit avant d'entrer en S_ARMED).
+                    // Aucun déclenchement tant que le DMA verrouille la SDRAM.
+                    if (!sdram_dma_lock &&
+                        (sw_trigger || (enable_gpio && ext_trig_pulse) || timer_pulse)) begin
                         frame_done_sticky <= 0;  // clear done au nouveau trigger
                         state <= S_WAIT_FRAME;   // attend le prochain début de trame
                     end

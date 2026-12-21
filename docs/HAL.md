@@ -113,37 +113,32 @@ bool valid = spi_slave_rx_valid();
 
 ---
 
-## 6. DMA — Transferts mémoire
+## 6. DMA — Transferts mémoire (DMA exclusif `dma_xfer` @ `0x2000_00C0`, seul DMA du SoC)
 
-### Générique
-
-```c
-// Transfert simple (bloquant)
-dma_transfer(src, dst, len, src_type, dst_type);
-
-// Types : DMA_T_SDRAM(0), DMA_T_SDCARD(1), DMA_T_BRAM0..3(2..5), DMA_T_BRAM_MAIN(6)
-```
-
-### Helpers spécialisés
+Pendant un transfert, source et cible sont **verrouillées** : tout accès CPU à une
+ressource verrouillée est suspendu par le HW (voir `REG_DMA2_LOCKS`, `sw/hal/dma.h`).
 
 ```c
-dma_sdram_to_sdram(src, dst, len);           // copie SDRAM interne
-dma_sdram_to_sdcard(sdram_addr, sd_block, len);  // sauvegarde SD
-dma_sdcard_to_sdram(sd_block, sdram_addr, len);  // lecture SD
-dma_sdram_to_bram(sdram_addr, BRAM0_BASE, len);  // vers BRAM rapide
-dma_bram_to_sdram(BRAM0_BASE, sdram_addr, len);  // depuis BRAM
+// Ops (bits [7:4] de CTRL) : 0 SD->SD · 1 SD->SD RGB565->RGB8 · 2 SD->SD RGB565->gris8
+//   3 SD->SRAM · 4 SRAM->SD · 5 SD->BRAM · 6 BRAM->SD · 7 BRAM->SRAM · 8 SRAM->BRAM
+int  dma2_start(uint8_t op, uint32_t src, uint32_t dst, uint32_t len); // 0 si lancé
+void dma2_wait(void);                    // bloque jusqu'à done/erreur
+int  dma2_poll(uint32_t timeout);       // 0 OK, 1 erreur, -1 timeout
+void dma2_xfer(uint8_t op, uint32_t src, uint32_t dst, uint32_t len); // bloquant
+uint32_t dma2_locks(void);             // REG_DMA2_LOCKS (bit0 sdram, 1 sram, 2 bram, 3 busy, 4 cam)
 
-// Image VGA : SDRAM → SRAM frame buffer (appelé sur vsync)
-dma_image_to_vga(sdram_addr, 640*480);
+// Wrappers HAL (de2115_hal.h)
+dma_sdram_to_sdram(src, dst, len);
+dma_sdram_to_bram(sdram_addr, BRAM0_BASE, len);
+dma_bram_to_sdram(BRAM0_BASE, sdram_addr, len);
+dma_image_to_vga(sdram_addr, 640*480);   // = op SD->SRAM vers le frame buffer
 
-// Chaînage de descripteurs (non bloquant)
-dma_desc_t descs[4];
-dma_chain(descs, 4);
-
-// Status
-void dma_wait_done(void);
-bool dma_is_busy(void);
-uint32_t dma_progress(void);
+// ---- Dump UART système 460800 : validation de blocs de données ----
+// Protocole : "DUMP <SRC> <addr-hex8> <size-hex8>\n" + 16 octets/ligne en hex
+//             + "DUMP END SUM=<somme-hex8>\n". Retour 0 OK, -1 erreur.
+int dump_uart_bram(uint32_t bram_addr, uint32_t size);        // dump direct BRAM
+int dump_uart_bram_sdram(uint32_t sdram_addr, uint32_t size); // DMA op5 SD->BRAM (paquets 8 Ko) + dump
+int dump_uart_bram_sram(uint32_t sram_addr, uint32_t size);     // DMA op8 SRAM->BRAM + dump
 ```
 
 ---

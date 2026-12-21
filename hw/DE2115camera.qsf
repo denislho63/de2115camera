@@ -922,6 +922,7 @@ set_global_assignment -name VERILOG_FILE sram/sram_interface.v
 set_global_assignment -name VERILOG_FILE sdcard/sdcard_spi.v
 set_global_assignment -name VERILOG_FILE sdcard/sd_boot_reader.v
 set_global_assignment -name VERILOG_FILE periph/uart_sys.v
+set_global_assignment -name VERILOG_FILE periph/ps2_host.v
 set_global_assignment -name VERILOG_FILE periph/uart_periph.v
 set_global_assignment -name VERILOG_FILE periph/spi_slave.v
 set_global_assignment -name VERILOG_FILE periph/spi_master.v
@@ -934,15 +935,11 @@ set_global_assignment -name VERILOG_FILE jtag/jtag_tap.v
 set_global_assignment -name VERILOG_FILE jtag/jtag_dtm.v
 set_global_assignment -name VERILOG_FILE irq/irq_controller.v
 set_global_assignment -name VERILOG_FILE hmi/hmi_periph.v
-set_global_assignment -name VERILOG_FILE dma/dma_sram_fill.v
-set_global_assignment -name VERILOG_FILE dma/dma_engine.v
+set_global_assignment -name VERILOG_FILE dma/dma_xfer.v
 set_global_assignment -name VERILOG_FILE bus/bus_arbiter.v
 set_global_assignment -name VERILOG_FILE bus/addr_decoder.v
 set_global_assignment -name VERILOG_FILE bram/bram_blocks.v
 set_global_assignment -name SDC_FILE DE2115camera.SDC
-set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
-set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
-set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
 set_global_assignment -name VERILOG_FILE common/bram_32k.v
 set_global_assignment -name VERILOG_FILE common/reset_sync.v
 set_global_assignment -name VERILOG_FILE common/seg7_dec.v
@@ -960,7 +957,6 @@ set_global_assignment -name VERILOG_FILE camera/d5m_i2c_config.v
 set_global_assignment -name VERILOG_FILE camera/I2C_CCD_Config.v
 set_global_assignment -name VERILOG_FILE camera/I2C_Controller.v
 
-set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Topset
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_DAT[0]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_CMD
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to SD_DAT[3]
@@ -1060,3 +1056,8 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to GPIO[6]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to GPIO[7]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to GPIO[8]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to GPIO[9]
+
+set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Topset
+set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Topset
+set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Topset
+set_global_assignment -name PARTITION_COLOR 16764057 -section_id Topset

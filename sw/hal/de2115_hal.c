@@ -124,68 +124,29 @@ void spi_slave_set_tx(uint8_t data)  { REG_SPIS_TX = data; }
 uint8_t spi_slave_get_rx(void)       { return (uint8_t)(REG_SPIS_RX & 0xFF); }
 bool spi_slave_rx_valid(void)       { return (REG_SPIS_STAT & 0x1) != 0; }
 
-/* ===================== DMA ===================== */
-void dma_transfer(uint32_t src, uint32_t dst, uint32_t len,
-                  uint8_t src_type, uint8_t dst_type) {
-    /* Préparer un descripteur temporaire en BRAM */
-    volatile dma_desc_t *d = (volatile dma_desc_t *)BRAM0_BASE;
-    d->src_addr = src;
-    d->dst_addr = dst;
-    d->length   = len;
-    d->ctrl     = ((uint32_t)dst_type << 8) | ((uint32_t)src_type << 4);
-    d->next     = 0;
+/* ===================== DMA exclusif (dma_xfer @ 0x2000_00C0, seul DMA) ===================== */
+#include "dma.h"
 
-    REG_DMA_DESC = BRAM0_BASE;
-    REG_DMA_CTRL = 0x3;   /* start + irq_en */
-    while (REG_DMA_STAT & 0x1) { }   /* attendre fin */
-}
+void dma_wait_done(void)     { dma2_wait(); }
+bool dma_is_busy(void)       { return (REG_DMA2_STAT & DMA2_STAT_BUSY) != 0; }
+uint32_t dma_progress(void)  { return REG_DMA2_PROG; }
 
-void dma_chain(dma_desc_t *descs, uint32_t count) {
-    /* Chaîner les descripteurs */
-    for (uint32_t i = 0; i < count - 1; i++) {
-        descs[i].next = (uint32_t)&descs[i + 1];
-    }
-    descs[count - 1].next = 0;
-
-    REG_DMA_DESC = (uint32_t)descs;
-    REG_DMA_CTRL = 0x3;
-    while (REG_DMA_STAT & 0x1) { }
-}
-
-void dma_wait_done(void)     { while (REG_DMA_STAT & 0x1) { } }
-bool dma_is_busy(void)       { return (REG_DMA_STAT & 0x1) != 0; }
-uint32_t dma_progress(void)  { return REG_DMA_PROG; }
-
-/* ---- Helpers spécialisés ---- */
+/* ---- Helpers spécialisés (bloquants, ops DMA2) ---- */
 void dma_sdram_to_sdram(uint32_t src, uint32_t dst, uint32_t len) {
-    dma_transfer(src, dst, len, DMA_T_SDRAM, DMA_T_SDRAM);
-}
-
-void dma_sdram_to_sdcard(uint32_t sdram_addr, uint32_t sd_block, uint32_t len) {
-    dma_transfer(sdram_addr, sd_block, len, DMA_T_SDRAM, DMA_T_SDCARD);
-}
-
-void dma_sdcard_to_sdram(uint32_t sd_block, uint32_t sdram_addr, uint32_t len) {
-    dma_transfer(sd_block, sdram_addr, len, DMA_T_SDCARD, DMA_T_SDRAM);
+    dma2_xfer(DMA2_OP_SD_SD, src, dst, len);
 }
 
 void dma_sdram_to_bram(uint32_t sdram_addr, uint32_t bram_base, uint32_t len) {
-    uint8_t blk = (bram_base >> 13) & 0x3;  /* 0..3 */
-    dma_transfer(sdram_addr, bram_base, len, DMA_T_SDRAM, DMA_T_BRAM0 + blk);
+    dma2_xfer(DMA2_OP_SD_BRAM, sdram_addr, bram_base, len);
 }
 
 void dma_bram_to_sdram(uint32_t bram_base, uint32_t sdram_addr, uint32_t len) {
-    uint8_t blk = (bram_base >> 13) & 0x3;
-    dma_transfer(bram_base, sdram_addr, len, DMA_T_BRAM0 + blk, DMA_T_SDRAM);
+    dma2_xfer(DMA2_OP_BRAM_SD, bram_base, sdram_addr, len);
 }
 
-/* ---- Image VGA : SDRAM → SRAM (frame buffer) ---- */
-void dma_image_to_vga(uint32_t sdram_addr, uint32_t pixels) {
-    REG_VGA_DMA_SRC  = sdram_addr;
-    REG_VGA_DMA_DST  = 0;           /* SRAM adresse 0 */
-    REG_VGA_DMA_LEN  = pixels;      /* ex: 640*480 */
-    REG_VGA_DMA_CTRL = 0x1;         /* start */
-    while (REG_VGA_DMA_STAT & 0x1) { }
+/* ---- Image VGA : SDRAM → SRAM (frame buffer, octets) — auto-lock VGA (noir) ---- */
+void dma_image_to_vga(uint32_t sdram_addr, uint32_t bytes) {
+    dma2_xfer(DMA2_OP_SD_SRAM, sdram_addr, SRAM_BASE, bytes);
 }
 
 /* ===================== IRQ ===================== */

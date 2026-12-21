@@ -10,7 +10,7 @@
 //    0x2000_0030                 I2C Slave (périphérique)
 //    0x2000_0040                 SPI Master
 //    0x2000_0050                 SPI Slave (périphérique)
-//    0x2000_0060                 DMA Controller
+//    0x2000_0060                 (libre — ancien DMA legacy retiré)
 //    0x2000_0070                 Timer
 //    0x3000_0000                 JTAG UART
 // ============================================================================
@@ -25,7 +25,6 @@ module addr_decoder (
     output wire sel_i2c_slave,
     output wire sel_spi_master,
     output wire sel_spi_slave,
-    output wire sel_dma,
     output wire sel_timer,
     output wire sel_jtag_uart
 );
@@ -37,7 +36,6 @@ module addr_decoder (
     assign sel_i2c_slave  = (addr >= 32'h2000_0030) && (addr < 32'h2000_0040);
     assign sel_spi_master = (addr >= 32'h2000_0040) && (addr < 32'h2000_0050);
     assign sel_spi_slave  = (addr >= 32'h2000_0050) && (addr < 32'h2000_0060);
-    assign sel_dma       = (addr >= 32'h2000_0060) && (addr < 32'h2000_0070);
     assign sel_timer     = (addr >= 32'h2000_0070) && (addr < 32'h2000_0080);
     assign sel_jtag_uart  = (addr >= 32'h3000_0000) && (addr < 32'h3000_0010);
 endmodule

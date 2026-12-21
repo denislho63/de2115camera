@@ -1,11 +1,12 @@
 // ============================================================================
 //  sdram_bus_if.v — Interface bus système (50 MHz) ↔ contrôleur SDRAM (100 MHz)
-//  + port caméra dédié (prioritaire sur le bus CPU pendant la capture)
+//  + port caméra dédié + port DMA dédié (dma_xfer).
+//  Un seul maître à la fois (verrouillages) : priorité caméra > DMA > bus CPU.
 //
 //  CDC par TOGGLE :
-//    - req_toggle bascule à chaque nouvelle requête côté 50 MHz (bus OU caméra)
+//    - req_toggle bascule à chaque nouvelle requête côté 50 MHz
 //    - ack_toggle bascule quand le contrôleur a terminé
-//    - ready = pulse 1 cycle sur front ack
+//    - ready = pulse 1 cycle sur front ack, routé vers le maître demandeur
 // ============================================================================
 `default_nettype none
 
@@ -28,6 +29,13 @@ module sdram_bus_if (
     input  wire [3:0]  cam_wstrb,
     output wire        cam_ready,
 
+    // Côté DMA (dma_xfer) — prioritaire sur le bus CPU, exclusif avec la caméra
+    input  wire        dma_req,
+    input  wire [31:0] dma_addr,
+    input  wire [31:0] dma_wdata,
+    input  wire [3:0]  dma_wstrb,
+    output wire        dma_ready,
+
     // Côté contrôleur SDRAM (100 MHz)
     input  wire        sdram_clk,
     output wire        sdram_req,
@@ -39,14 +47,15 @@ module sdram_bus_if (
 );
 
     // ================================================================
-    //  Mux requête : caméra prioritaire sur bus CPU
-    //  (en usage normal le CPU demande les images une par une, entre les
-    //   trames — la caméra n'est active que pendant la capture)
+    //  Mux requête : caméra / DMA / bus CPU.
+    //  Grâce aux verrouillages exclusifs, un seul maître est actif à la
+    //  fois (le CPU est suspendu pendant cam_sdram_busy et lock_sdram) :
+    //  la priorité du mux n'a plus d'importance, seul un port est actif.
     // ================================================================
-    wire        m_req   = cam_req | req;
-    wire [31:0] m_addr  = cam_req ? cam_addr  : addr;
-    wire [31:0] m_wdata = cam_req ? cam_wdata : wdata;
-    wire [3:0]  m_wstrb = cam_req ? cam_wstrb : wstrb;
+    wire        m_req   = cam_req | dma_req | req;
+    wire [31:0] m_addr  = cam_req ? cam_addr  : (dma_req ? dma_addr  : addr);
+    wire [31:0] m_wdata = cam_req ? cam_wdata : (dma_req ? dma_wdata : wdata);
+    wire [3:0]  m_wstrb = cam_req ? cam_wstrb : (dma_req ? dma_wstrb : wstrb);
 
     // ================================================================
     //  100 MHz → 50 MHz : ack_toggle + rdata
@@ -77,8 +86,13 @@ module sdram_bus_if (
     end
 
     wire ack_edge = ack_toggle_sync[2] ^ ack_toggle_prev;
-    assign ready     = ack_edge & ~cam_req;   // ready bus seulement si pas caméra
-    assign cam_ready = ack_edge &  cam_req;   // ready caméra seulement si caméra
+    // Un seul maître a une requête en cours à la fois (verrouillages exclusifs :
+    // cam_sdram_busy bloque le DMA, lock_sdram bloque la caméra, et le CPU est
+    // suspendu pendant cam_sdram_busy / lock_sdram côté soc_core). L'ack est donc
+    // diffusé tel quel à tous les ports : seul le maître demandeur a req actif.
+    assign ready     = ack_edge;   // bus système
+    assign dma_ready = ack_edge;   // DMA
+    assign cam_ready = ack_edge;   // caméra
 
     // rdata : 2FF depuis 100 MHz
     reg [31:0] rdata_sync1, rdata_sync2;
@@ -100,7 +114,6 @@ module sdram_bus_if (
     reg req_prev_50;
     reg [31:0] addr_50, wdata_50;
     reg [3:0]  wstrb_50;
-    reg [15:0] stuck_cnt;   // watchdog : requête bloquée trop longtemps
 
     always @(posedge clk_sys or negedge rstn) begin
         if (!rstn) begin
@@ -108,33 +121,21 @@ module sdram_bus_if (
             req_active_50 <= 0;
             req_prev_50   <= 0;
             addr_50  <= 0; wdata_50 <= 0; wstrb_50 <= 0;
-            stuck_cnt <= 0;
         end else begin
             req_prev_50 <= m_req;
-            // Emission sur front montant de m_req uniquement : en fonctionnement
-            // normal l'arbitre n'émet qu'une requête à la fois (il attend ready),
-            // donc aucune requête fantôme n'est générée (un fantôme pourrait être
-            // acquitté à la place de la requête suivante avec une donnée périmée).
+            // Emission sur front montant de m_req uniquement : un seul maître
+            // émet entre deux ack (verrouillages), donc aucune requête fantôme.
             if (m_req && !req_prev_50 && !req_active_50) begin
                 req_toggle_50 <= ~req_toggle_50;
                 req_active_50 <= 1;
-                stuck_cnt <= 0;
                 addr_50  <= m_addr;
                 wdata_50 <= m_wdata;
                 wstrb_50 <= m_wstrb;
             end
-            if (ack_edge) begin
-                req_active_50 <= 0;
-                stuck_cnt <= 0;
-            end else if (req_active_50) begin
-                stuck_cnt <= stuck_cnt + 1;
-                if (stuck_cnt > 20000) begin
-                    // watchdog (400 µs) : sécurité anti-blocage uniquement —
-                    // ne se déclenche pas en fonctionnement normal.
-                    req_toggle_50 <= ~req_toggle_50;
-                    stuck_cnt <= 0;
-                end
-            end
+            // Un seul maître à la fois : toute requête émise est acquittée
+            // (elle est latched dans le contrôleur même pendant un refresh)
+            // -> plus de watchdog de réémission, plus d'impulsion perdue.
+            if (ack_edge) req_active_50 <= 0;
         end
     end
 

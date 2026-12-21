@@ -41,7 +41,7 @@ DE2_115_RISCV_PROJECT/
 │   ├── bus/            ← bus_arbiter.v (FSM handshake), addr_decoder.v
 │   ├── bram/           ← bram_blocks.v (4×8KB en M9K)
 │   ├── common/         ← bram_32k.v (32KB M9K), seg7_dec.v, soc_pll.v, reset_sync.v, clignotant_1hz.v
-│   ├── dma/            ← dma_engine.v, dma_sram_fill.v
+│   ├── dma/            ← dma_xfer.v (SEUL DMA du SoC, dans le .qsf) ; dma_engine.v/dma_sram_fill.v gardés comme référence, hors .qsf
 │   ├── hmi/            ← hmi_periph.v (7-seg, LED, KEY, SW)
 │   ├── irq/            ← irq_controller.v (32 IRQ + 4 timers)
 │   ├── jtag/           ← jtag_tap.v, jtag_dtm.v, riscv_debug_module.v
@@ -61,7 +61,8 @@ DE2_115_RISCV_PROJECT/
 │   ├── build.cmd       ← Script de compilation automatique (cmd.exe Windows, autonome)
 │   ├── bin2hex.ps1     ← Conversion firmware.bin → boot_b0..3.hex (PowerShell)
 │   ├── linker.ld       ← Linker script (BRAM 32K @ 0x0, stack top 0x7FF0)
-│   ├── bootloader.S    ← Boot SD (2Mo, marqueur) + UART fallback + tests mémoire + 7-seg
+│   ├── startup.S       ← Entrée : sp=0x7FF0, gp, call boot_main
+│   ├── bootloader.c    ← Bootloader en C (SD 2Mo/marqueur + UART + flash + tests + VGA 8bpp + autotest + LA)
 │   ├── main.c          ← App demo HAL
 │   ├── main_app.c      ← App bootée depuis SD
 │   └── hal/            ← de2115_regs.h, de2115_hal.h/.c, graphics.h/.c, font8x8.h/.c
@@ -79,8 +80,11 @@ DE2_115_RISCV_PROJECT/
 | `0x2000_0000` | 32 B | HMI (HEX, LEDR, LEDG, KEY, SW) | ✅ | — |
 | `0x2000_0010` | 16 B | UART app (115200, GPIO[35:34]) | ✅ | — |
 | `0x2000_0020-5F` | 64 B | I2C M/S, SPI M/S | ✅ | — |
-| `0x2000_0060` | 64 B | DMA engine (4 canaux) | ✅ | — |
-| `0x2000_00B0` | 16 B | DMA VGA (SDRAM→SRAM) | ✅ | — |
+| `0x2000_0060` | 64 B | *libre* (ancien DMA engine retiré) | — | — |
+| `0x2000_0080` | 48 B | **VGA_CTRL** : [2:0]=vmode {b3,b2,b1}, [8]=lock SRAM | ✅ | — |
+| `0x2000_00B0` | 16 B | *libre* (ancien dma_sram_fill retiré, remplacé par DMA2 op SD→SRAM) | — | — |
+| `0x2000_00C0` | 32 B | **DMA exclusif** (dma_xfer, seul DMA) : 9 transferts à locks, blocs 32 o | ✅ | voir §18 |
+| `0x2000_00E0` | 32 B | **Hôte PS/2 dual** (clavier+souris) : RX FIFO 16 o/canal + TX commandes | ✅ | voir §19 |
 | `0x2000_0200` | 32 B | SD boot reader | ✅ | — |
 | `0x2000_0300` | 16 B | UART système 460800 | ✅ | — |
 | `0x2000_0400` | 128 B | IRQ controller + 4 timers | ✅ | — |
@@ -90,7 +94,9 @@ DE2_115_RISCV_PROJECT/
 | `0x2000_0900` | 32 B | **Analyseur logique 16 voies** (CTRL/STATUS/COUNT/TRIG/IDX/DATA) | ✅ | voir `docs/LOGIC_ANALYZER.md` |
 | `0x2000_0720` | CTRL/STATUS/W/H/BUF0/BUF1/TIMER/FRAME_CNT (capture engine) | ✅ | double buffer SDRAM |
 | `0x4000_0000` | 32 KB | 4 blocs BRAM 8KB (DMA rapide) | ✅ | — |
-| `0x5000_0000` | 1 MB | **SRAM** (frame buffer VGA + CPU) | ✅ muxé avec DMA VGA | `test_sram()` → `A` si KO |
+| `0x5000_0000` | 1 MB | **SRAM** (frame buffer VGA 8 bpp + CPU) | ✅ muxé avec DMA VGA | `test_sram()` → `A` si KO |
+
+**SRAM découpée en 4 blocs virtuels de 640×480 octets (0x4B000)** : bloc1 `0x5000_0000` (caméra RGB8), bloc2 `0x5004_B000` (gris 8 bits), bloc3 `0x5009_6000` (overlay RGB8, `0xDB`=transparent), bloc4 `0x500E_1000`+ (libre). Voir §17.
 | `0x6000_0000` | 16 MB | **Flash** Intel 28F128J3 (fallback boot) | ✅ 4 octets/mot 32 bits | boot étape `4` |
 
 **Stack** : `0x0000_7FF0` (haut de la BRAM 32k, pas en SDRAM).
@@ -110,16 +116,25 @@ cd C:\de2-115\DE2-115_v.3.0.6_SystemCD\DE2_115_demonstrations\DE2_115_RISCV_PROJ
 build.cmd
 ```
 Le script fait :
-1. `riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -O2 -nostdlib -T linker.ld bootloader.S -o firmware.elf`
+1. `riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -Os -g -nostdlib -ffunction-sections -fdata-sections -Wl,--gc-sections -T linker.ld startup.S bootloader.c -o firmware.elf`
 2. `riscv-none-elf-objcopy -O binary firmware.elf firmware.bin`
 3. `bin2hex.ps1` → génère `hw/boot_b0..3.hex` (BRAM 32k, 8192 mots × 4 bancs)
 4. Affiche le désassemblage
+
+### Build complet automatique (recommandé)
+```cmd
+build_all.cmd            REM firmware RISC-V + compilation Quartus (.sof), NE programme PAS
+build_all.cmd PROG=1     REM idem + programmation JTAG de la carte (USB-Blaster)
+```
+Enchaîne `sw\build.cmd` puis `quartus_sh --flow compile DE2115camera` (depuis `hw\`, ~2 min),
+copie le `.sof` à la racine du projet, et ne lance `quartus_pgm -c "USB-Blaster" -m JTAG -o "p;DE2115camera.sof"`
+que si `PROG=1`. Chemins surchargeables via les variables d'environnement `QUARTUS_BIN`, `TOOLCHAIN`, `CABLE`.
 
 ### Build manuel
 ```cmd
 set PATH=C:\de2-115\riscv-toolchain\xpack-riscv-none-elf-gcc-14.2.0-1\bin;%PATH%
 cd sw\
-riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -O2 -g -nostdlib -T linker.ld bootloader.S -o firmware.elf
+riscv-none-elf-gcc -march=rv32im -mabi=ilp32 -Os -g -nostdlib -ffunction-sections -fdata-sections -Wl,--gc-sections -T linker.ld startup.S bootloader.c -o firmware.elf
 riscv-none-elf-objcopy -O binary firmware.elf firmware.bin
 powershell -File bin2hex.ps1 -BinFile firmware.bin -HwDir ..\hw
 ```
@@ -131,7 +146,7 @@ quartus_sh --flow compile DE2115camera
 quartus_pgm -c "USB-Blaster" -m JTAG -o "p;DE2115camera.sof"
 ```
 
-## 7. Séquence de boot (bootloader.S)
+## 7. Séquence de boot (bootloader.c, 2026-12-21 : réécrit en C)
 
 Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 
@@ -150,8 +165,10 @@ Affichage 7-seg (HEX0) + délai 1s entre chaque étape :
 **Ordre de fallback** : SD → UART (2s timeout) → Flash → reset.
 **Auto-test** : `SW[2]=1` ou `KEY[1]` enfoncée au boot → bypass SD/UART/Flash → boucle auto-test caméra (capture 640×480 → compte pixels gris>128 → HEX0-3 + VGA ligne0 `C=…`, ligne1 `F=…`) jusqu'à relâchement. ✅ Broches D5M ajoutées au QSF. Papier noir/blanc = test rapide. **VGA requis pour ce test** (affichage C=/F= + copie buffer caméra SDRAM→SRAM).
 **Analyseur logique** : `SW[3]=1` ou `KEY[2]` maintenue au boot (≥3 s après reset) → mode LA monocoup : chaque appui sur `KEY[2]` = acquisition + chronogramme VGA (16 voies, bandes blanches, couleurs bleu/rouge/vert/noir, étiquettes 0-F des 2 côtés, liste des noms en haut à droite). ✅ **VALIDÉ par l'utilisateur le 2026-12-20** — voir `docs/LOGIC_ANALYZER.md`.
+**Suite d'auto-tests** : `SW[4]=1` ou `KEY[3]` enfoncée au boot → 8 tests (mémoires, DMA 9 ops, VGA 8 bpp, LA, HMI) avec rapport VGA + HEX + LEDR/LEDG, sortie par `KEY[0]` — voir §20.
 
-UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`
+UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` → `Jump\n`.
+**Commandes au prompt `PROG?`** (boucle ; timeout 2 s seulement sur la 1ère commande → fallback flash, puis attente indéfinie) : **`#` = charger l'appli (protocole v2)** : `'#' + marqueur 32 o + len u32 LE + crc32 u32 LE` → `READY\n` → payload (≤64 Ko) → `SDRAM\n` → `CRC OK\n`/`CRC KO\n` → `Jump\n` (CRC32 = zlib.crc32, `crc32_update()` côté carte) · **`T` = autotest + caméra** (`autotest_run_ex(0)`, retour au prompt sans KEY[0]) · **`C` = séquence caméra seule** (`autotest_cam()`). Pilotage headless : `tools/autotest_check.py --port COM3 [--prog] [--app main.bin]` ; chargement appli seul : `tools/uart_prog.py app.bin --port COM3`.
 
 ## 8. Tests en cours (2026-12-20)
 
@@ -195,7 +212,7 @@ UART système (460800 bauds) : `RiscV\n` → `SDCard\n`/`PROG?\n` → `SDRAM\n` 
 
 ```cmd
 cd hw\
-quartus_sh --flow compile DE2115camera         REM map + fit + asm (~40 min)
+quartus_sh --flow compile DE2115camera         REM map + fit + asm (~2 min)
 quartus_map --read_settings_files=on --write_settings_files=off DE2115camera -c DE2115camera
 quartus_fit --read_settings_files=off --write_settings_files=off DE2115camera -c DE2115camera
 quartus_asm DE2115camera
@@ -217,8 +234,11 @@ Le `.sof` est généré dans `hw/` et copié à la racine du projet.
 - [x] **test_sdram() OK** — vrai ALTPLL, CDC toggle, bus_ready connecté
 - [x] **Séquence boot `1`→`3` validée** (SW[0]=0 → UART)
 - [x] **Analyseur logique 16 voies validé par l'utilisateur** (SW[3]/KEY[2], rendu VGA)
+- [x] **DMA à transferts exclusifs** (dma_xfer @ 0x2000_00C0, locks SDRAM/SRAM/BRAM, blocs 32 o, conversions caméra, gestion conflit caméra) — voir §18
 - [ ] Boot UART end-to-end (marqueur + 64 Ko → SDRAM → `5`)
 - [ ] Boot SD end-to-end (SW[0]=1 + carte SD)
+- [x] **Suite d'auto-tests préparée** (`sw/autotest.c`, SW[4]/KEY[3]) : mémoires + 9 ops DMA + locks + VGA 8 bpp + rendu LA vérifié — voir §20
+- [ ] Valider la suite d'auto-tests sur carte (SW[4]=1, PROG=1) : tous les tests doivent passer (LEDG=FF, LEDR=0, HEX=F/FF/0)
 - [ ] Firmware CY7C67200 USB CDC
 - [ ] Double buffering VGA
 - [ ] CI GitHub Actions
@@ -255,6 +275,134 @@ Architecture : D5M → ccd_capture → raw2rgb (grayscale) → `cam_capture_engi
 | `hex_write4(value)` | Affiche 16 bits sur HEX0-HEX3 |
 
 App démo : `sw/cam_demo.c` — capture buffer 1→2 en alternance, compte bruit, affiche HEX0-3.
+
+## 17. VGA 8 bpp — 4 blocs SRAM + overlay + lock (2026-12-21)
+
+Le frame buffer SRAM (1 Mo) est vu comme **4 blocs de 640×480 octets** (1 octet = 1 pixel) :
+
+| Bloc | Adresse CPU | Contenu typique | Format |
+|---|---|---|---|
+| 1 | `0x5000_0000` – `0x5004_AFFF` | image brute caméra | RGB8 `RRRGGGBB` |
+| 2 | `0x5004_B000` – `0x5009_5FFF` | image niveaux de gris | gris 8 bits |
+| 3 | `0x5009_6000` – `0x500E_0FFF` | affichage utilisateur (overlay) | RGB8, `0xDB` = transparent |
+| 4 | `0x500E_1000` – `0x500F_FFFF` | libre | — |
+
+**Registre `VGA_CTRL` @ `0x2000_0080`** (défaut `0x1` = bloc1 seul) :
+- bits [2:0] = `vmode` = {b3, b2, b1} : `001`=bloc1, `010`=bloc2, `100`=bloc3, `101`=bloc1+bloc3, `110`=bloc2+bloc3
+- bit 8 = `lock` : SRAM verrouillée → le VGA affiche du **noir** et la SRAM est entièrement rendue au CPU/DMA (`sram_interface` bloque le port VGA).
+
+**Combinaisons** (par groupe de 4 pixels = mot 32 bits) — dans les deux cas c'est l'octet du **bloc 3** (overlay) qui décide :
+- 1+3 : si octet bloc3 == `0xDB` → pixel du bloc1 (converti RGB8→VGA), sinon pixel du bloc3.
+- 2+3 : si octet bloc3 == `0xDB` → pixel du bloc2 (gris), sinon pixel du bloc3 (RGB8→VGA). *(corrigé le 2026-12-21 : la clé est sur le bloc 3, comme en mode 1+3)*
+
+**HW** : `vga_controller.v` lit la SRAM par mots 16 bits (2 pixels) via un banc circulaire de 8 mots (16 pixels), `SRAM_ADDR` combinatoire (latence 1 cycle) pour tenir 1 mot/cycle en mode combo ; conversions RGB8→VGA (`R={r,r,r[2:1]}`, `G={g,g,g[1:0]}`, `B={b,b,b,b}`) et gris→VGA (R=G=B=Y). `sram_interface.v` a un port `vga_lock`. Le pont CPU 32↔16 bits est inchangé (1 mot CPU = 4 pixels 8 bpp).
+
+✅ **SW migré en 8 bpp** (2026-12-21) : `bootloader.c` (`vga_plot` RMW octet, `vga_w4` pose 4 octets sans read, `vga_putchar` rapide 2 `sw`/ligne via `mask4[]`, `vga_clear_screen` 76800 mots `{c,c,c,c}`, couleurs 8bpp `0xFF/0x1C/0xE0/0x03`) et `sw/hal/graphics.{h,c}` (`gfx_poke32`, `gfx_hline`, `gfx_draw_char` rapide, `FB_BLOC1/2/3`, `rgb565_to_rgb8`). Le motif autotest en **SDRAM reste en RGB565 16 bpp** (données caméra, comptage `rgb565_gray` inchangé).
+
+✅ **Bootloader réécrit en C** (2026-12-21) : `sw/startup.S` (entrée, sp=0x7FF0, `call boot_main`) + `sw/bootloader.c` (~700 lignes, tout le boot : SD/UART/flash, tests mémoire, VGA 8 bpp, autotest caméra, analyseur logique). Compilé en `-Os -nostdlib` → **firmware.bin = 5712 octets** (< 32 Ko BRAM). `sw/build.cmd` compile `startup.S bootloader.c`.
+
+## 18. DMA à transferts exclusifs (dma_xfer, 2026-12-21)
+
+Nouveau moteur `hw/dma/dma_xfer.v` @ **`0x2000_00C0`**, à ports dédiés (SDRAM, SRAM, BRAM) — il ne passe PAS par le bus CPU. Pendant un transfert, **la source et la cible sont verrouillées** (`lock_sdram`/`lock_sram`/`lock_bram`) : tout accès CPU à une ressource verrouillée est **suspendu** (`bus_ready=0` dans `soc_core`) → plus d'accès concurrents, les contrôleurs mémoire n'ont qu'un seul maître.
+
+| Registre | Adresse | Description |
+|---|---|---|
+| SRC / DST / LEN | `+0x00/+0x04/+0x08` | adresses octets + taille **octets source** (multiple de 8 si conversion) |
+| CTRL | `+0x0C` | bit0=start, bit1=irq_en, bits[7:4]=**op** |
+| STATUS | `+0x10` | bit0=busy, bit1=done, bit2=error, bit3=wait_cam |
+| PROGRESS | `+0x14` | octets source consommés |
+| LOCKS | `+0x18` | bit0=SDRAM verrouillée (DMA\|caméra), bit1=SRAM verrouillée (DMA\|VGA lock), bit2=BRAM verrouillée (DMA), bit3=dma_busy, bit4=cam_busy |
+
+**Ops** (bits [7:4]) : `0` SD→SD · `1` SD→SD RGB565→RGB8 · `2` SD→SD RGB565→gris8 · `3` SD→SRAM · `4` SRAM→SD · `5` SD→BRAM · `6` BRAM→SD · `7` BRAM→SRAM · `8` SRAM→BRAM. BRAM = blocs 8 Ko @ `0x4000_0000`. Conversions HW identiques au SW (`RRRGGGBB` = `{r5[4:2],g6[5:3],b5[4:3]}` ; gris Rec.601 `(77R+150G+29B)>>8`). **Accès SDRAM par blocs de 32 octets** (8 mots lus d'un coup en row-hit, puis réécrits). Pendant un transfert SRAM, le **VGA est verrouillé (noir)** automatiquement (`vga_lock_eff = VGA_CTRL[8] | lock_sram`).
+
+**Conflit caméra/SDRAM** : `cam_capture_engine` expose `cam_sdram_busy` (de la demande d'image jusqu'à la fin de l'écriture SDRAM) et bloque tout déclenchement tant que `lock_sdram` est actif ; réciproquement le DMA attend `cam_sdram_busy=0` avant de démarrer un transfert SDRAM (STATUS bit3=wait_cam).
+
+**HAL** : `sw/hal/dma.h/.c` — `dma2_start(op,src,dst,len)`, `dma2_wait()`, `dma2_poll()`, `dma2_locks()`, `dma2_xfer()` ; registres dans `de2115_regs.h` (`DMA2_*`). IRQ 14 = DMA2 done. Wrappers HAL dans `de2115_hal.c` : `dma_sdram_to_sdram`, `dma_sdram_to_bram`, `dma_bram_to_sdram`, `dma_image_to_vga` (= op SD→SRAM), `dma_is_busy/progress/wait_done`.
+
+**DMA1 retiré (2026-12-21)** : `dma_engine.v` (0x2000_0060) et `dma_sram_fill.v` (0x2000_00B0) supprimés du .qsf et de `soc_core` — remplacés par les ops de dma_xfer. Le CPU est désormais le **seul maître du bus** (`bus_arbiter` port DMA tie-off) et la SRAM n'a que 2 maîtres (pont CPU / DMA2). Plages 0x60 et 0xB0 libérées. Fichiers .v conservés hors .qsf comme référence.
+
+**Simplification des contrôleurs mémoire (mono-maître garanti)** : la suspension CPU est étendue à `cam_sdram_busy` (SDRAM verrouillée = DMA **ou** caméra, voir LOCKS bit0) → à chaque instant un seul maître par ressource :
+- `sdram_bus_if.v` : ack **diffusé** à tous les ports (`ready=cam_ready=dma_ready=ack_edge`), plus de routage par maître ni de watchdog de réémission (plus d'impulsion perdue) ;
+- `sdram_controller.v` : latch direct de la requête (`if (req)`, plus de garde anti-débordement de file) ;
+- `bram_blocks.v` : port DMA legacy supprimé, simple mux DMA2 > CPU ;
+- `sram_interface.v` inchangé (gel VGA 2 cycles pour le CPU sans lock ; lock DMA → VGA noir, accès sys plein débit). Le row-hit SDRAM (efficacité des blocs 32 o), le refresh et le CDC 50↔100 MHz restent indispensables.
+
+## 19. Hôte PS/2 dual (clavier + souris) — `hw/periph/ps2_host.v` @ `0x2000_00E0`
+
+Broches (déjà dans le .qsf) : **clavier** `PS2_CLK`=G6 / `PS2_DAT`=H5, **souris** `PS2_CLK2`=G5 / `PS2_DAT2`=F5. Lignes open-drain (pull-up carte) : le FPGA ne force que des 0, sinon Z. Câblé top (`DE2115camera.v`) → `soc_core` → `ps2_host` (2 canaux `ps2_channel`).
+
+- **RX (écoute)** : front descendant de CLK (horloge du périphérique 10-16,7 kHz, synchro 2FF @50 MHz) → trame 11 bits (start 0, 8 data LSB-first, parité impaire, stop 1) → FIFO 16 octets/canal. `STATUS` : bit0=rx_valid, bit1=overrun, bit3=frame_err, [15:8]=count. L'IRQ **24 (`IRQ_PS2`)** est levée quand un octet entre (si irq_en).
+- **TX (commande)** : `TX_DATA` + `CTRL bit2=tx_go` → inhibit CLK≥100 µs, DAT=0 (RTS), relâche CLK, bits posés sur front montant (échantillonnés sur front descendant), stop, relâche, attente ACK. `STATUS bit2=tx_busy`.
+
+| Registre | Offset canal | Description |
+|---|---|---|
+| CTRL | ch+0x00 | bit0=rx_en, bit1=irq_en, bit2=tx_go (auto-clear) |
+| STATUS | ch+0x04 | bit0=rx_valid, bit1=overrun, bit2=tx_busy, bit3=frame_err, bit4/5=niveaux CLK/DAT, [15:8]=count |
+| RX_DATA | ch+0x08 | lecture = pop FIFO (0xFFFFFFFF si vide) |
+| TX_DATA | ch+0x0C | octet à envoyer |
+
+Canal 0 = clavier (`PS2_CH_KB`), canal 1 = souris (`PS2_CH_MS`) — bit4 de l'offset. **HAL** `sw/hal/ps2.h/.c` : `ps2_init()`, `ps2_read(ch)` (-1 si vide), `ps2_rx_count(ch)`, `ps2_send(ch,byte)`, `ps2_mouse_init()` (0xFF reset + 0xF4 enable reporting), `ps2_mouse_packet()` (paquet 3 octets). Clavier : scancodes make/break (0xF0). Souris : paquets 3 octets, bit3 du 1er octet toujours à 1 (sync paquet).
+
+**Gestionnaire HID** `sw/hal/hid.h/.c` (au-dessus de ps2) :
+- Clavier : `hid_init()`, `kbd_poll()` (lit la FIFO PS/2 → buffer circulaire 16 événements `kbd_event_t{code,pressed}`, préfixes 0xE0/0xF0 gérés), `kbd_get(&ev)`, `kbd_getchar()` (ASCII set 2 : lettres/chiffres/espace/enter/backspace/esc ; flèches étendues → `KBD_ARROW_UP/DOWN/LEFT/RIGHT`, -1 vide, -2 non mappé/relâchement).
+- Souris : `mouse_poll()` (assemble les paquets 3 octets avec synchro bit3, accumule dx/dy), `mouse_get(&x,&y,&btn)` — **position absolue clampée 0..639 × 0..479** (y inversé), boutons bit0=G bit1=D bit2=M.
+- IRQ 24 à activer côté SW : `REG_IRQ_ENABLE |= (1u<<IRQ_PS2)` ; handler : `REG_IRQ_CLEAR = (1u<<24)` puis vider la FIFO.
+
+## 20. Suite d'auto-tests matériels (2026-12-21) — `sw/autotest.c` + `sw/autotest.h`
+
+**Déclenchement au boot** : `SW[4]=1` ou `KEY[3]` enfoncée → `autotest_run()` (appelé dans `boot_main` après les modes caméra/LA). **Sortie** : appui sur `KEY[0]` → retour au boot normal.
+
+8 tests, exécutés en séquence :
+
+| n° | Test | Contenu |
+|---|---|---|
+| 0 | `BRAM 32K` | walking-1/0 32 bits + test d'adresse complet 8192 mots |
+| 1 | `SRAM 1M` | walking-1 par bloc de 256 Ko + motif LCG sur les 256 Ko mots (1 Mo) avec relecture |
+| 2 | `SDRAM 1M` | idem à `0x1080_0000` (hors buffers caméra), 1 Mo LCG |
+| 3 | `BRAM blocks` | 4×8 Ko @ `0x4000_0000`, LCG + relecture |
+| 4 | `DMA 9 ops` | les 9 ops de `dma_xfer` sur 4096 o : op0 copie SD→SD ; op1/op2 conversions RGB565→RGB8/gris8 vérifiées octet par octet vs formules SW ; op3 SD→SRAM (bloc 4 `0x500E_1000`) ; op4 SRAM→SD ; op5/6 SD↔BRAM0 ; op7 BRAM→SRAM ; op8 SRAM→BRAM1. Pour chaque op : STATUS done, pas d'error, PROGRESS==LEN, et **LOCKS** vus pendant le transfert (SDRAM/SRAM/BRAM + DMA_BUSY selon l'op). |
+| 5 | `VGA 8bpp` | motifs écrits dans les 3 blocs (bandes R/V/B/blanc, dégradé gris, overlay 0xDB + rectangle jaune), relecture SRAM échantillonée ; lock VGA (`VGA_CTRL[8]`) vérifié via `REG_DMA2_LOCKS` bit1 ; puis les 5 vmodes {1,2,4,5,6} 400 ms chacun (visuel) ; lock → noir 500 ms ; retour bloc 1 |
+| 6 | `LOGIC ANALYZER` | caméra démarrée (`CAM_CTRL=1`, moteur SDRAM désarmé), acquisition LA libre (TRIG=31) : done, COUNT==1024, lecture stable, échantillons diversifiés ; rendu 8 bpp dans le bloc 1 (zone blanche y80..335, séparateurs, bordure, trace 16 voies, étiquettes 0-F) puis **vérification par relecture des pixels** : bordure blanche, séparateurs noirs, fonds de bandes blancs, glyphe "LA" vert, présence de pixels colorés dans le chronogramme |
+| 7 | `HMI+TIMER+PS2` | readback LEDR/LEDG/HEX, timer 0 qui avance, PS/2 au repos (CLK=DAT=1, bits 4-5 STATUS, 2 canaux), KEY/SW/IRQ_RAW lisibles |
+
+**Signaux de test** :
+- **HEX0** = n° du test en cours ; **HEX1** = statut (`0`=OK, `E`=KO) ; **HEX2-3** = détail (adresse/décalage en échec). En fin : `HEX0=F`, `HEX1=masque pass`, `HEX2-3=masque fail`.
+- **LEDR** : bit i allumée pendant le test i ; en fin de suite LEDR = **masque des tests KO** (0 = tout OK). Pendant l'attente DMA, LEDR fait un **chenillard** (activité rapide).
+- **LEDG[7:0]** : bit i = test i **OK** (LEDG[8] = clignotant 1 Hz HW, non utilisé).
+- **VGA** : rapport texte lignes 0-9 en bloc 1 (`AUTOTEST DE2-115`, une ligne par test `i NOM OK/KO xxxxxxxx`, ligne 9 `END pass=n fail=m ALL OK KEY0=boot`). Le test 6 laisse le chronogramme LA visible sous le rapport (y≥80). Pendant les tests 0-3, `VGA_CTRL=0x100` → écran noir.
+
+**Séquence caméra post-autotest** (`at_camera_demo()` à la fin de `autotest_run()`, avant l'attente KEY[0]) :
+1. init SCCB + `CAM_D5M_CTRL=1`, moteur capture 640×480, BUF0=`0x1000_0000` ; capture single-shot (`ENG_CTRL=0x10` puis `0x13`), attente `STATUS bit2=done` → DMA **op1** (RGB565→RGB8 vers scratch SDRAM `0x1090_0000`) puis **op3** (SD→SRAM **bloc 1**) ; `VGA_CTRL=1` (bloc 1 couleur), attente **2 s**, puis **dump UART de l'image complète** : `AT CAM DUMP BLK1` + `dump_uart_bram_sram(FB1, IMG_BYTES)` (DMA op8 SRAM→BRAM par paquets de 8 Ko, envoi hex 16 o/ligne, `DUMP SRAM 50000000 0004B000` … `DUMP END SUM=…`, ~14 s à 460800 ; écran noir pendant le dump car la SRAM est verrouillée) ;
+2. nouvelle capture → DMA **op2** (RGB565→gris8) puis **op3** → **bloc 2** ; `VGA_CTRL=2` (gris), attente 2 s, puis **dump** : `AT CAM DUMP BLK2` + `dump_uart_bram_sram(FB2, IMG_BYTES)` (`DUMP SRAM 5004B000 0004B000` …) ;
+3. bloc 3 rempli de `0xDB` + 4 lignes de texte (`DE2-115 CAMERA`, `640x480 GRAY 8BPP`, `BLOC2 + BLOC3`, `AUTOTEST DONE`) ; `VGA_CTRL=6` (**blocs 2+3**). La clé `0xDB` est testée sur le **bloc 3** (overlay) : le gris du bloc 2 reste visible à travers, les textes du bloc 3 passent par-dessus.
+
+Lignes UART : `AT CAM START` / `AT CAM CAP1 PIX=<n>` / `AT CAM SHOW BLK1` / `AT CAM DUMP BLK1` + bloc `DUMP SRAM 50000000 0004B000` / `AT CAM CAP2 PIX=<n>` / `AT CAM SHOW BLK2` / `AT CAM DUMP BLK2` + bloc `DUMP SRAM 5004B000 0004B000` / `AT CAM SHOW BLK2+3` / `AT CAM END`.
+
+**Build** : `sw/build.cmd` compile `startup.S bootloader.c autotest.c hal\font8x8.c` → firmware.bin = **16 541 o** (< 32 Ko). Dernier build complet OK (2026-12-21, PROG=0) : 13 515 LE (12 %), 8 025 regs, 506/529 pins, M9K 838 144 bits (21 %), STA 0 erreur, .sof 3 541 721 o.
+
+**Protocole UART (contrôle automatique)** — UART système 460800 bauds @ `0x2000_0300`, lignes ASCII terminées par `\n` :
+```
+AT START
+AT <i> RUN <nom>                                  début test i
+AT <i> OK|FAIL <detail-hex8>                      résultat test i
+AT <i> STAT HEX=........ LEDR=........ LEDG=.....  état panneau après test i
+AT 4 OP=<op> SRC=........ DST=........ LEN=<n>      lancement transfert DMA (test 4)
+AT 4 DONE ST=........ LOCKS=........ PROG=........   fin transfert DMA
+AT END PASS=<n> FAIL=<n> PASSMASK=........ FAILMASK=........
+AT STAT HEX=........ LEDR=........ LEDG=.....       état panneau final
+```
+Lecture côté PC : port série de l'UART sys (CP2102/FTDI, 460800 8N1), ex. `tools/uart_prog.py` ou un simple `pyserial`. Un script de contrôle peut attendre `AT END` puis parser `FAIL=`/`FAILMASK=` (0 = tout OK). Exemple de flux attendu si tout passe : `AT END PASS=8 FAIL=0 PASSMASK=000000FF FAILMASK=00000000`.
+
+**Dump UART de blocs mémoire** (`sw/hal/dma.h/.c`, UART sys 460800) — pour valider des blocs de données en provenance de la BRAM/SDRAM/SRAM via le DMA :
+- `dump_uart_bram(bram_addr, size)` : dump direct d'un bloc BRAM (`0x4000_0000+`) ;
+- `dump_uart_bram_sdram(sdram_addr, size)` : DMA op5 SD→BRAM (paquets de 8 Ko en BRAM0..3) + attente + dump ;
+- `dump_uart_bram_sram(sram_addr, size)` : idem avec op8 SRAM→BRAM.
+
+Protocole : `DUMP <SRC> <addr-hex8> <size-hex8>\n` + lignes de 16 octets en hex (32 car.) + `DUMP END SUM=<somme hex8>\n`. Retour 0 OK, -1 erreur. Appels de démo dans le test 4 : `dump_uart_bram_sdram(SD_B, 64)` après op0 et `dump_uart_bram(BRAM0_BASE, 64)` après op6.
+
+**Validation automatique headless** : `tools/autotest_check.py` — attend `PROG?` sur l'UART sys (460800), envoie `T`, parse le flux (`AT …`, `DUMP …`), vérifie 8/8 tests OK + `AT END FAIL=0 FAILMASK=0` + les 2 dumps d'images 640×480 (SUM vérifiée), sauve `cam_color.ppm` (bloc 1 RGB8→RGB24) et `cam_gray.pgm` (bloc 2) dans `--outdir`, exit 0/1 (CI). Options : `--prog`, `--app main.bin` (charge l'appli ensuite, protocole v2), `--json report.json`, `--simulate FICHIER` (test du parser hors carte, validé avec flux synthétique OK/KO). Usage : `python tools/autotest_check.py --port COM3 [--prog]`.
+
+**Pilotable par Vibe** : `tools/de2115.py` = API importable (`de2115.program()`, `de2115.autotest(port=...) -> report dict`, `de2115.load_app_file(...)`, `de2115.probe(...)`) + CLI (`python tools/de2115.py autotest --port COM3 --json r.json`). Testée hors carte via `--simulate` (rapport dict + JSON vérifiés). Le skill Vibe `.vibe/skills/de2115-card/SKILL.md` documente tout ça (`/reload` pour le charger dans la session).
 
 ## 16. Liens utiles
 

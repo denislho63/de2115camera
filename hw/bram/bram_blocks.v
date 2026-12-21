@@ -2,7 +2,10 @@
 //  bram_blocks.v — 4 blocs BRAM 8 KB (2048×32b) — version M9K-compatible
 //
 //  Chaque bloc = 4 bancs 8 bits single-port, déclarés séparément.
-//  Un seul always block, mux CPU/DMA sur adresse, priorité DMA.
+//  Un seul always block, mux CPU/DMA2, priorité DMA2 > CPU.
+//  Le CPU est suspendu pendant un lock DMA (soc_core) : pas d'accès concurrent.
+//  DMA2 (dma_xfer, transferts exclusifs) : lecture 1 cycle (mem[adr] direct).
+//  (Le port DMA1 de l'ancien dma_engine a été supprimé.)
 // ============================================================================
 `default_nettype none
 module bram_blocks (
@@ -14,13 +17,14 @@ module bram_blocks (
     input  wire [3:0]  cpu_wstrb,
     input  wire        cpu_we,
     output reg  [31:0] cpu_rdata,
-    input  wire [1:0]  dma_sel,
-    input  wire        dma_req,
-    input  wire [10:0] dma_addr,
-    input  wire [31:0] dma_wdata,
-    input  wire        dma_we,
-    output reg         dma_ready,
-    output reg  [31:0] dma_rdata
+    // Port DMA 2 (dma_xfer) — prioritaire
+    input  wire [1:0]  dma2_sel,
+    input  wire        dma2_req,
+    input  wire [10:0] dma2_addr,
+    input  wire [31:0] dma2_wdata,
+    input  wire        dma2_we,
+    output reg         dma2_ready,
+    output reg  [31:0] dma2_rdata
 );
 
     // 16 bancs nommés individuellement pour inférence M9K
@@ -29,15 +33,16 @@ module bram_blocks (
     reg [7:0] b2_0 [0:2047]; reg [7:0] b2_1 [0:2047]; reg [7:0] b2_2 [0:2047]; reg [7:0] b2_3 [0:2047];
     reg [7:0] b3_0 [0:2047]; reg [7:0] b3_1 [0:2047]; reg [7:0] b3_2 [0:2047]; reg [7:0] b3_3 [0:2047];
 
-    // Mux DMA/CPU
-    wire [1:0]  blk = dma_req ? dma_sel  : cpu_block;
-    wire [10:0] adr = dma_req ? dma_addr : cpu_addr;
-    wire        we  = dma_req ? dma_we   : (cpu_sel && cpu_we);
-    wire [31:0] wdt = dma_req ? dma_wdata : cpu_wdata;
-    wire [3:0]  wst = dma_req ? 4'hF     : cpu_wstrb;
+    // Mux DMA2 > CPU (pas d'accès concurrent : CPU suspendu pendant le lock DMA)
+    wire        use2 = dma2_req;
+    wire [1:0]  blk = use2 ? dma2_sel  : cpu_block;
+    wire [10:0] adr = use2 ? dma2_addr : cpu_addr;
+    wire        we  = use2 ? dma2_we   : (cpu_sel && cpu_we);
+    wire [31:0] wdt = use2 ? dma2_wdata : cpu_wdata;
+    wire [3:0]  wst = use2 ? 4'hF : cpu_wstrb;
 
-    reg [1:0]  cpu_blk_r, dma_blk_r;
-    reg [10:0] cpu_adr_r, dma_adr_r;
+    reg [1:0]  cpu_blk_r, dma2_blk_r;
+    reg [10:0] cpu_adr_r, dma2_adr_r;
 
     always @(posedge clk) begin
         // ---- Écriture (muxée) ----
@@ -70,9 +75,9 @@ module bram_blocks (
             endcase
         end
 
-        // ---- Pipeline adresses lecture ----
-        cpu_blk_r <= cpu_block; cpu_adr_r <= cpu_addr;
-        dma_blk_r <= dma_sel;   dma_adr_r <= dma_addr;
+        // ---- Pipelines adresses lecture (adresses ENREGISTRÉES -> inférence M9K) ----
+        cpu_blk_r  <= cpu_block; cpu_adr_r  <= cpu_addr;
+        dma2_blk_r <= blk;       dma2_adr_r <= adr;
 
         // ---- Lecture CPU ----
         case (cpu_blk_r)
@@ -82,15 +87,15 @@ module bram_blocks (
             2'b11: cpu_rdata <= {b3_3[cpu_adr_r], b3_2[cpu_adr_r], b3_1[cpu_adr_r], b3_0[cpu_adr_r]};
         endcase
 
-        // ---- Lecture DMA ----
-        case (dma_blk_r)
-            2'b00: dma_rdata <= {b0_3[dma_adr_r], b0_2[dma_adr_r], b0_1[dma_adr_r], b0_0[dma_adr_r]};
-            2'b01: dma_rdata <= {b1_3[dma_adr_r], b1_2[dma_adr_r], b1_1[dma_adr_r], b1_0[dma_adr_r]};
-            2'b10: dma_rdata <= {b2_3[dma_adr_r], b2_2[dma_adr_r], b2_1[dma_adr_r], b2_0[dma_adr_r]};
-            2'b11: dma_rdata <= {b3_3[dma_adr_r], b3_2[dma_adr_r], b3_1[dma_adr_r], b3_0[dma_adr_r]};
+        // ---- Lecture DMA 2 : adresse enregistrée (latence 2 cycles, comme CPU) ----
+        case (dma2_blk_r)
+            2'b00: dma2_rdata <= {b0_3[dma2_adr_r], b0_2[dma2_adr_r], b0_1[dma2_adr_r], b0_0[dma2_adr_r]};
+            2'b01: dma2_rdata <= {b1_3[dma2_adr_r], b1_2[dma2_adr_r], b1_1[dma2_adr_r], b1_0[dma2_adr_r]};
+            2'b10: dma2_rdata <= {b2_3[dma2_adr_r], b2_2[dma2_adr_r], b2_1[dma2_adr_r], b2_0[dma2_adr_r]};
+            2'b11: dma2_rdata <= {b3_3[dma2_adr_r], b3_2[dma2_adr_r], b3_1[dma2_adr_r], b3_0[dma2_adr_r]};
         endcase
 
-        dma_ready <= 1;
+        dma2_ready <= 1;
     end
 
 endmodule

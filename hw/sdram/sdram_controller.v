@@ -129,12 +129,11 @@ module sdram_controller #(
             DRAM_CAS_N <= 1; DRAM_RAS_N <= 1; DRAM_WE_N <= 1;
             DRAM_CS_N <= 1; DRAM_CKE <= 0; DRAM_DQM <= 4'hF;
         end else begin
-            // Latch la requête dans la file d'attente (profondeur 1).
-            // Pendant un refresh ou un accès en cours, addr_lat (accès courant)
-            // n'est PAS touché : la requête en file est chargée au départ depuis
-            // S_IDLE. Si la file est pleine, l'impulsion est perdue mais le
-            // watchdog de sdram_bus_if la réémet (réémission niveau).
-            if (req && !req_pending) begin
+            // Latch la requête (profondeur 1). Verrouillages exclusifs
+            // (caméra / DMA / CPU suspendu) : un seul maître à la fois, donc
+            // req n'arrive jamais tant qu'une requête est en file ->
+            // pas de débordement, pas d'impulsion perdue.
+            if (req) begin
                 req_pending <= 1;
                 addr_pend   <= addr;
                 wdata_pend  <= wdata;
@@ -268,7 +267,7 @@ module sdram_controller #(
             end
 
             // Efface ready quand une nouvelle requête est latchée
-            if (req && !req_pending) ready <= 0;
+            if (req) ready <= 0;
         end
     end
 

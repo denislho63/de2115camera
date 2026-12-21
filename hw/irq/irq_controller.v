@@ -71,6 +71,7 @@ module irq_controller (
     input  wire        spi_slave_irq,
     input  wire        uart_app_rx,
     input  wire        image_done,       // transfert image terminé
+    input  wire        ps2_irq,          // hôte PS/2 : octet reçu (FIFO non vide)
 
     // GPIO pour edge detection (4 entrées)
     input  wire [3:0]  gpio_irq_in,
@@ -162,8 +163,11 @@ module irq_controller (
     // irq_raw[19]     = SPI slave
     // irq_raw[20]     = UART app RX
     // irq_raw[21]     = Image done
+    // irq_raw[24]     = PS/2 (octet reçu)
     assign irq_raw = {
-        10'b0,                          // [31:22] réservé
+        7'b0,                           // [31:25] réservé
+        ps2_irq,                        // [24]
+        2'b0,                           // [23:22] réservé
         image_done,                     // [21]
         uart_app_rx,                    // [20]
         spi_slave_irq,                  // [19]

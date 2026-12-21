@@ -32,6 +32,10 @@ module soc_core (
     output wire         UART_TXD,
     input  wire         UART_RXD,
 
+    // PS/2 (clavier + souris) — open-drain
+    inout  wire         PS2_CLK, PS2_DAT,      // clavier  (G6/H5)
+    inout  wire         PS2_CLK2, PS2_DAT2,    // souris   (G5/F5)
+
     // GPIO (UART app sur GPIO[35:34])
     inout  wire [35:0] GPIO,
 
@@ -98,34 +102,45 @@ module soc_core (
     wire [3:0]  cpu_wstrb;
     wire [31:0] cpu_irq;
 
-    // Bus arbiter
-    wire        bus_req, bus_ready, cpu_gnt, dma_gnt;
+    // Bus (le CPU est le seul maître : le DMA exclusif a des ports dédiés)
+    wire        bus_req, bus_ready, cpu_gnt;
     wire [31:0] bus_addr, bus_wdata, bus_rdata;
     wire [3:0]  bus_wstrb;
-    wire        dma_bus_req, dma_bus_ready;
-    wire [31:0] dma_bus_addr, dma_bus_wdata, dma_bus_rdata;
-    wire [3:0]  dma_bus_wstrb;
 
     // Decoder selects
     wire sel_bram, sel_sdram, sel_gpio, sel_uart, sel_i2c_m, sel_i2c_s,
-         sel_spi_m, sel_spi_s, sel_dma, sel_timer, sel_jtag_uart;
-    wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_vga_dma, sel_irq, sel_bram_blk;
-    wire sel_uart_sys, sel_cam, sel_cam_eng, sel_sram, sel_flash, sel_la;
+         sel_spi_m, sel_spi_s, sel_timer, sel_jtag_uart;
+    wire sel_hmi, sel_lcd, sel_usb, sel_sd, sel_irq, sel_bram_blk;
+    wire sel_uart_sys, sel_cam, sel_cam_eng, sel_sram, sel_flash, sel_la, sel_vga_ctrl;
+    wire sel_dma2;               // 0x2000_00C0 : DMA à transferts exclusifs (dma_xfer)
+    wire sel_ps2;                // 0x2000_00E0 : hôte PS/2 dual (clavier+souris)
+    reg  [31:0] vga_ctrl_reg;   // 0x2000_0080 : [2:0]=vmode {b3,b2,b1}, [8]=lock SRAM
 
     // BRAM
     wire [31:0] bram_rdata, bram_blk_rdata;
-    wire [1:0]  dma_bram_sel;
-    wire        dma_bram_req, dma_bram_we, dma_bram_ready;
-    wire [12:0] dma_bram_addr;
-    wire [31:0] dma_bram_wdata, dma_bram_rdata;
+
+    // DMA exclusif (dma_xfer @ 0x2000_00C0) : ports dédiés + verrouillages
+    wire        dma2_reg_ready;
+    wire [31:0] dma2_reg_rdata;
+    wire        dma2_sdram_req, dma2_sdram_ready;
+    wire [31:0] dma2_sdram_addr, dma2_sdram_wdata, dma2_sdram_rdata_unused;
+    wire [3:0]  dma2_sdram_wstrb;
+    wire        dma2_sram_req, dma2_sram_we, dma2_sram_ready;
+    wire [18:0] dma2_sram_addr;
+    wire [15:0] dma2_sram_wdata;
+    wire [1:0]  dma2_bram_sel;
+    wire        dma2_bram_req, dma2_bram_we, dma2_bram_ready;
+    wire [10:0] dma2_bram_addr;
+    wire [31:0] dma2_bram_wdata, dma2_bram_rdata;
+    wire        dma2_lock_sdram, dma2_lock_sram, dma2_lock_bram, dma2_irq;
+    wire        cam_sdram_busy;   // caméra : demande -> fin écriture SDRAM
+    // SRAM verrouillée si bit8 VGA_CTRL OU DMA SRAM en cours -> VGA noir
+    wire        vga_lock_eff = vga_ctrl_reg[8] | dma2_lock_sram;
 
     // VGA/SRAM
     wire [18:0] vga_fb_addr;
     wire [15:0] vga_fb_data;
     wire        vga_fb_valid;
-    wire        dma_sram_req, dma_sram_we, dma_sram_ready;
-    wire [18:0] dma_sram_addr;
-    wire [15:0] dma_sram_wdata;
     // SRAM accès CPU via pont 32 bits <-> 16 bits (2 accès sys par mot CPU)
     wire        cpu_sram_req, cpu_sram_we;
     wire [18:0] cpu_sram_addr;
@@ -148,7 +163,7 @@ module soc_core (
 
     // IRQ
     wire [31:0] irq_rdata;
-    wire        irq_ready, uart_sys_rx_irq, sd_irq, dma_irq, cam_frame_irq;
+    wire        irq_ready, uart_sys_rx_irq, sd_irq, cam_frame_irq;
 
     // JTAG
     wire [6:0]  dmi_addr;
@@ -159,10 +174,11 @@ module soc_core (
     // Periph rdata / ready
     wire [31:0] hmi_rdata, lcd_rdata, uart_sys_rdata, uart_app_rdata;
     wire [31:0] i2c_m_rdata, i2c_s_rdata, spi_m_rdata, spi_s_rdata;
-    wire [31:0] dma_reg_rdata, vga_dma_rdata, sd_rdata, usb_rdata, cam_rdata;
+    wire [31:0] sd_rdata, usb_rdata, cam_rdata, ps2_rdata;
+    wire        ps2_ready, ps2_irq;
     wire        hmi_ready, lcd_ready, uart_sys_ready, uart_app_ready;
     wire        i2c_m_ready, i2c_s_ready, spi_m_ready, spi_s_ready;
-    wire        dma_reg_ready, sd_ready, usb_ready, cam_ready;
+    wire        sd_ready, usb_ready, cam_ready;
 
     // SDRAM
     wire        sdram_req, sdram_ready;
@@ -201,13 +217,14 @@ module soc_core (
         .mem_rdata(cpu_rdata), .irq(cpu_irq), .eoi(), .pc()
     );
 
-    // ---- Bus arbiter CPU/DMA ----
+    // ---- Bus arbiter : le CPU est le seul maître du bus (DMA1 retiré ;
+    //      le DMA exclusif dma_xfer a des ports dédiés SDRAM/SRAM/BRAM) ----
     bus_arbiter #(.PRIORITY_DMA(1)) u_arb (
         .clk(clk_cpu), .rstn(rstn),
         .cpu_req(cpu_valid), .cpu_addr(cpu_addr), .cpu_wdata(cpu_wdata), .cpu_wstrb(cpu_wstrb),
         .cpu_gnt(cpu_gnt), .cpu_ready(cpu_ready), .cpu_rdata(cpu_rdata),
-        .dma_req(dma_bus_req), .dma_addr(dma_bus_addr), .dma_wdata(dma_bus_wdata),
-        .dma_wstrb(dma_bus_wstrb), .dma_gnt(dma_gnt), .dma_ready(dma_bus_ready), .dma_rdata(dma_bus_rdata),
+        .dma_req(1'b0), .dma_addr(32'h0), .dma_wdata(32'h0),
+        .dma_wstrb(4'h0), .dma_gnt(), .dma_ready(), .dma_rdata(),
         .bus_req(bus_req), .bus_addr(bus_addr), .bus_wdata(bus_wdata),
         .bus_wstrb(bus_wstrb), .bus_ready(bus_ready), .bus_rdata(bus_rdata)
     );
@@ -216,13 +233,15 @@ module soc_core (
     addr_decoder u_dec (.addr(bus_addr),
         .sel_bram(sel_bram), .sel_sdram(sel_sdram), .sel_gpio(sel_gpio),
         .sel_uart(sel_uart), .sel_i2c_master(sel_i2c_m), .sel_i2c_slave(sel_i2c_s),
-        .sel_spi_master(sel_spi_m), .sel_spi_slave(sel_spi_s), .sel_dma(sel_dma),
+        .sel_spi_master(sel_spi_m), .sel_spi_slave(sel_spi_s),
         .sel_timer(sel_timer), .sel_jtag_uart(sel_jtag_uart));
     assign sel_hmi     = (bus_addr >= 32'h2000_0000 && bus_addr < 32'h2000_0020);
     assign sel_lcd     = (bus_addr >= 32'h2000_0600 && bus_addr < 32'h2000_0610);
     assign sel_usb     = (bus_addr >= 32'h2000_0500 && bus_addr < 32'h2000_0510);
     assign sel_sd      = (bus_addr >= 32'h2000_0200 && bus_addr < 32'h2000_0220);
-    assign sel_vga_dma = (bus_addr >= 32'h2000_00B0 && bus_addr < 32'h2000_00C0);
+    assign sel_dma2    = (bus_addr >= 32'h2000_00C0 && bus_addr < 32'h2000_00E0);
+    assign sel_ps2     = (bus_addr >= 32'h2000_00E0 && bus_addr < 32'h2000_0100);
+    assign sel_vga_ctrl= (bus_addr >= 32'h2000_0080 && bus_addr < 32'h2000_00B0);
     assign sel_irq     = (bus_addr >= 32'h2000_0400 && bus_addr < 32'h2000_0490);
     assign sel_uart_sys= (bus_addr >= 32'h2000_0300 && bus_addr < 32'h2000_0310);
     assign sel_bram_blk= (bus_addr >= 32'h4000_0000 && bus_addr < 32'h4000_8000);
@@ -239,21 +258,30 @@ module soc_core (
     // ---- 4 blocs BRAM 8 KB ----
     bram_blocks u_bram_blocks (.clk(clk_cpu), .rstn(rstn),
         .cpu_sel(sel_bram_blk), .cpu_block(bus_addr[14:13]), .cpu_addr(bus_addr[12:2]),
-        .cpu_wdata(bus_wdata), .cpu_wstrb(bus_wstrb), .cpu_we(bus_req && sel_bram_blk && |bus_wstrb),
+        .cpu_wdata(bus_wdata), .cpu_wstrb(bus_wstrb),
+        // écriture CPU suspendue tant que le DMA exclusif verrouille les blocs BRAM
+        .cpu_we(bus_req && sel_bram_blk && |bus_wstrb && !dma2_lock_bram),
         .cpu_rdata(bram_blk_rdata),
-        .dma_sel(dma_bram_sel), .dma_req(dma_bram_req), .dma_addr(dma_bram_addr[10:0]),
-        .dma_wdata(dma_bram_wdata), .dma_we(dma_bram_we),
-        .dma_ready(dma_bram_ready), .dma_rdata(dma_bram_rdata));
+        .dma2_sel(dma2_bram_sel), .dma2_req(dma2_bram_req), .dma2_addr(dma2_bram_addr),
+        .dma2_wdata(dma2_bram_wdata), .dma2_we(dma2_bram_we),
+        .dma2_ready(dma2_bram_ready), .dma2_rdata(dma2_bram_rdata));
 
     // ---- SDRAM controller (100 MHz) ----
     sdram_bus_if u_sdram_if (
         .clk_sys(clk_cpu), .rstn(rstn),
-        .req(bus_req && sel_sdram), .addr(bus_addr), .wdata(bus_wdata),
+        // Requête bus suspendue tant que la SDRAM est verrouillée (DMA exclusif
+        // OU cycle caméra cam_sdram_busy) : la SDRAM est mono-maître à chaque instant
+        .req(bus_req && sel_sdram && !dma2_lock_sdram && !cam_sdram_busy),
+        .addr(bus_addr), .wdata(bus_wdata),
         .wstrb(bus_wstrb), .ready(sdram_ready), .rdata(sdram_rdata),
         // Port caméra dédié (prioritaire)
         .cam_req(cam_sdram_req), .cam_addr(cam_sdram_addr),
         .cam_wdata(cam_sdram_wdata), .cam_wstrb(cam_sdram_wstrb),
         .cam_ready(cam_sdram_ready),
+        // Port DMA exclusif (dma_xfer)
+        .dma_req(dma2_sdram_req), .dma_addr(dma2_sdram_addr),
+        .dma_wdata(dma2_sdram_wdata), .dma_wstrb(dma2_sdram_wstrb),
+        .dma_ready(dma2_sdram_ready),
         .sdram_clk(sdram_clk),
         .sdram_req(sdram_req), .sdram_addr(sdram_addr),
         .sdram_wdata(sdram_wdata), .sdram_wstrb(sdram_wstrb),
@@ -275,19 +303,28 @@ module soc_core (
         .DRAM_DQ(DRAM_DQ)
     );
 
+    // ---- Registre VGA_CTRL (0x2000_0080) : mode 8bpp + lock SRAM ----
+    always @(posedge clk_cpu or negedge rstn) begin
+        if (!rstn) vga_ctrl_reg <= 32'h0000_0001;   // défaut : bloc1 seul, pas de lock
+        else if (bus_req && sel_vga_ctrl && |bus_wstrb) vga_ctrl_reg <= bus_wdata;
+    end
+
     // ---- VGA + SRAM frame buffer ----
     vga_controller u_vga (.clk(vga_clk), .rstn(rstn),
         .fb_addr(vga_fb_addr), .fb_data(vga_fb_data), .fb_valid(vga_fb_valid),
+        .vmode(vga_ctrl_reg[2:0]), .vlock(vga_lock_eff),
         .vga_r(VGA_R), .vga_g(VGA_G), .vga_b(VGA_B),
         .vga_hs(VGA_HS), .vga_vs(VGA_VS), .vga_blank_n(VGA_BLANK_N), .vga_sync_n(VGA_SYNC_N));
 
     sram_interface u_sram (.clk_vga(vga_clk), .clk_sys(clk_cpu), .rstn(rstn),
         .vga_addr(vga_fb_addr), .vga_data(vga_fb_data), .vga_data_valid(vga_fb_valid),
-        // Port sys muxé : CPU (sel_sram) prioritaire sur DMA VGA
-        .sys_req(cpu_sram_req | dma_sram_req),
-        .sys_addr(cpu_sram_req ? cpu_sram_addr : dma_sram_addr),
-        .sys_wdata(cpu_sram_req ? cpu_sram_wdata : dma_sram_wdata),
-        .sys_we(cpu_sram_req ? cpu_sram_we : dma_sram_we),
+        .vga_lock(vga_lock_eff),
+        // Port sys : le DMA exclusif (dma_xfer) a la SRAM quand il la verrouille ;
+        // sinon pont CPU 32 bits (seul autre maître)
+        .sys_req(dma2_lock_sram ? dma2_sram_req : cpu_sram_req),
+        .sys_addr(dma2_lock_sram ? dma2_sram_addr : cpu_sram_addr),
+        .sys_wdata(dma2_lock_sram ? dma2_sram_wdata : cpu_sram_wdata),
+        .sys_we(dma2_lock_sram ? dma2_sram_we : cpu_sram_we),
         .sys_ready(sram_sys_ready),
         .sys_rdata(sram_sys_rdata),
         .SRAM_ADDR(SRAM_ADDR), .SRAM_DQ(SRAM_DQ),
@@ -302,7 +339,8 @@ module soc_core (
     assign cpu_sram_wdata = (sram_br_st == 3'd3) ? sram_br_whi : sram_br_wlo;
     assign sram_rdata     = {sram_br_rhi, sram_br_rlo};
     assign sram_ready     = (sram_br_st == 3'd4);   // état DONE = 1 cycle
-    assign dma_sram_ready = sram_sys_ready && (sram_br_st == 3'd0);
+    // ready du DMA exclusif pendant qu'il verrouille la SRAM
+    assign dma2_sram_ready = sram_sys_ready &&  dma2_lock_sram;
 
     always @(posedge clk_cpu or negedge rstn) begin
         if (!rstn) begin
@@ -313,7 +351,8 @@ module soc_core (
             case (sram_br_st)
                 3'd0: begin // IDLE : démarre sur nouvelle requête CPU SRAM
                     if (!bus_req) sram_br_done <= 0;
-                    if (bus_req && sel_sram && !sram_br_done) begin
+                    // suspendu tant que le DMA exclusif verrouille la SRAM
+                    if (bus_req && sel_sram && !sram_br_done && !dma2_lock_sram) begin
                         sram_br_base <= bus_addr[19:1];
                         sram_br_we   <= |bus_wstrb;
                         sram_br_wlo  <= bus_wdata[15:0];
@@ -360,31 +399,41 @@ module soc_core (
     // ---- Caméra → SRAM (frame buffer VGA, CDC pixclk → clk_sys) ----
     // SUPPRIMÉ : la caméra écrit maintenant en SDRAM via cam_capture_engine
 
-    // ---- DMA engine + DMA VGA ----
-    dma_engine u_dma (.clk(clk_cpu), .rstn(rstn),
-        .reg_sel(sel_dma), .reg_off(bus_addr[7:0]),
+    // ---- DMA à transferts exclusifs (seul DMA du SoC ; l'ancien dma_engine
+    //      et le dma_sram_fill ont été retirés, remplacés par les ops de dma_xfer) ----
+    dma_xfer u_dma2 (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_dma2), .reg_off(bus_addr[4:0]),
         .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
-        .reg_rdata(dma_reg_rdata), .reg_ready(dma_reg_ready),
-        .bus_req(dma_bus_req), .bus_addr(dma_bus_addr), .bus_wdata(dma_bus_wdata),
-        .bus_wstrb(dma_bus_wstrb), .bus_gnt(dma_gnt), .bus_ready(dma_bus_ready), .bus_rdata(dma_bus_rdata),
-        .sd_req(), .sd_addr(), .sd_wdata(), .sd_we(), .sd_ready(1), .sd_rdata(0), .sd_len(),
-        .bram_sel(dma_bram_sel), .bram_req(dma_bram_req), .bram_addr(dma_bram_addr),
-        .bram_wdata(dma_bram_wdata), .bram_we(dma_bram_we),
-        .bram_ready(dma_bram_ready), .bram_rdata(dma_bram_rdata), .irq(dma_irq));
+        .reg_rdata(dma2_reg_rdata), .reg_ready(dma2_reg_ready),
+        .sdram_req(dma2_sdram_req), .sdram_addr(dma2_sdram_addr),
+        .sdram_wdata(dma2_sdram_wdata), .sdram_wstrb(dma2_sdram_wstrb),
+        .sdram_ready(dma2_sdram_ready), .sdram_rdata(sdram_rdata),
+        .sram_req(dma2_sram_req), .sram_addr(dma2_sram_addr),
+        .sram_wdata(dma2_sram_wdata), .sram_we(dma2_sram_we),
+        .sram_ready(dma2_sram_ready), .sram_rdata(sram_sys_rdata),
+        .bram_sel(dma2_bram_sel), .bram_req(dma2_bram_req), .bram_addr(dma2_bram_addr),
+        .bram_wdata(dma2_bram_wdata), .bram_we(dma2_bram_we),
+        .bram_ready(dma2_bram_ready), .bram_rdata(dma2_bram_rdata),
+        .cam_busy(cam_sdram_busy), .vga_lock(vga_ctrl_reg[8]),
+        .lock_sdram(dma2_lock_sdram), .lock_sram(dma2_lock_sram), .lock_bram(dma2_lock_bram),
+        .irq(dma2_irq));
 
-    dma_sram_fill u_dma_vga (.clk(clk_cpu), .rstn(rstn),
-        .reg_sel(sel_vga_dma), .reg_off(bus_addr[4:0]),
-        .reg_wdata(bus_wdata), .reg_we(bus_req && |bus_wstrb), .reg_rdata(vga_dma_rdata), .reg_ready(),
-        .sdram_req(), .sdram_addr(), .sdram_ready(1), .sdram_rdata(0),
-        .sram_req(dma_sram_req), .sram_addr(dma_sram_addr), .sram_wdata(dma_sram_wdata),
-        .sram_we(dma_sram_we), .sram_ready(dma_sram_ready), .irq());
+    // ---- Hôte PS/2 dual (clavier + souris) ----
+    ps2_host u_ps2 (.clk(clk_cpu), .rstn(rstn),
+        .reg_sel(sel_ps2), .reg_off(bus_addr[4:0]),
+        .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
+        .reg_rdata(ps2_rdata), .reg_ready(ps2_ready),
+        .ps2_clk0(PS2_CLK), .ps2_dat0(PS2_DAT),
+        .ps2_clk1(PS2_CLK2), .ps2_dat1(PS2_DAT2),
+        .irq(ps2_irq));
 
     // ---- IRQ controller ----
     irq_controller u_irq (.clk(clk_cpu), .rstn(rstn),
         .reg_sel(sel_irq && bus_addr < 32'h2000_0490), .reg_off(bus_addr[7:0]),
         .reg_wdata(bus_wdata), .reg_wstrb(bus_wstrb), .reg_we(bus_req && |bus_wstrb),
         .reg_rdata(irq_rdata), .reg_ready(irq_ready),
-        .vga_vsync(VGA_VS), .uart_sys_rx(uart_sys_rx_irq), .dma_done(dma_irq),
+        .vga_vsync(VGA_VS), .uart_sys_rx(uart_sys_rx_irq), .dma_done(dma2_irq),
+        .ps2_irq(ps2_irq),
         .sd_irq(sd_irq), .i2c_master_irq(), .i2c_slave_irq(), .spi_master_irq(),
         .spi_slave_irq(), .uart_app_rx(), .image_done(cam_frame_irq),
         .gpio_irq_in({KEY[3],KEY[2],KEY[1],KEY[0]}), .irq_out(cpu_irq));
@@ -483,6 +532,9 @@ module soc_core (
         .pix_data(cam_fb_data), .pix_valid(cam_fb_valid),
         .frame_start(cam_frame_start), .frame_end(cam_frame_end),
         .ext_trig(KEY[1]),          // KEY[1] = trigger GPIO
+        // aucun déclenchement tant que le DMA exclusif verrouille la SDRAM
+        .sdram_dma_lock(dma2_lock_sdram),
+        .cam_sdram_busy(cam_sdram_busy),
         .sdram_req(cam_sdram_req), .sdram_addr(cam_sdram_addr),
         .sdram_wdata(cam_sdram_wdata), .sdram_wstrb(cam_sdram_wstrb),
         .sdram_ready(cam_sdram_ready), .sdram_rdata(32'h0),
@@ -530,8 +582,9 @@ module soc_core (
             sel_i2c_s:     bus_rdata_mux = i2c_s_rdata;
             sel_spi_m:     bus_rdata_mux = spi_m_rdata;
             sel_spi_s:     bus_rdata_mux = spi_s_rdata;
-            sel_dma:       bus_rdata_mux = dma_reg_rdata;
-            sel_vga_dma:   bus_rdata_mux = vga_dma_rdata;
+            sel_dma2:      bus_rdata_mux = dma2_reg_rdata;
+            sel_ps2:       bus_rdata_mux = ps2_rdata;
+            sel_vga_ctrl:  bus_rdata_mux = vga_ctrl_reg;
             sel_sd:        bus_rdata_mux = sd_rdata;
             sel_usb:       bus_rdata_mux = usb_rdata;
             sel_cam:       bus_rdata_mux = cam_rdata;
@@ -543,10 +596,14 @@ module soc_core (
     end
     assign bus_rdata = bus_rdata_mux;
     // bus_ready: 1 pour les périphériques rapides (BRAM, registres),
-    // sram_sys_ready pour la SRAM, sdram_ready pour la SDRAM, flash_ready pour la flash
-    assign bus_ready = sel_sram  ? sram_ready :
-                       sel_sdram ? sdram_ready    :
-                       sel_flash ? flash_ready    : 1'b1;
+    // sram_ready pour la SRAM, sdram_ready pour la SDRAM, flash_ready pour la flash.
+    // Le CPU est SUSPENDU (bus_ready=0) sur toute ressource verrouillée :
+    // SDRAM (DMA exclusif ou cycle caméra), SRAM (DMA ou VGA lock) et les
+    // blocs BRAM 0x4000_0000 (DMA exclusif). Un seul maître par ressource.
+    assign bus_ready = sel_sram    ? (sram_ready & ~dma2_lock_sram)  :
+                       sel_sdram   ? (sdram_ready & ~dma2_lock_sdram & ~cam_sdram_busy) :
+                       sel_flash   ? flash_ready                      :
+                       sel_bram_blk? (~dma2_lock_bram)                : 1'b1;
 
     // Sondes debug sur LEDR[17:10] (OR avec les LEDs HMI) :
     // [17:14]=état FSM contrôleur SDRAM, [13]=req_pending, [12]=PC CPU (clignote si vivant),

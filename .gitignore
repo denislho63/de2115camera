@@ -48,3 +48,4 @@ db/
 hw/.qsys_edit/
 quartus_commands.bat
 setenv.bat
+__pycache__/

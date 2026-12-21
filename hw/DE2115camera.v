@@ -256,6 +256,7 @@ module DE2115camera(
         .LCD_DATA(LCD_DATA), .LCD_EN(LCD_EN), .LCD_RS(LCD_RS),
         .LCD_RW(LCD_RW), .LCD_ON(LCD_ON), .LCD_BLON(LCD_BLON),
         .UART_TXD(UART_TXD), .UART_RXD(UART_RXD),
+        .PS2_CLK(PS2_CLK), .PS2_DAT(PS2_DAT), .PS2_CLK2(PS2_CLK2), .PS2_DAT2(PS2_DAT2),
         .GPIO(GPIO),
         .I2C_SCLK(I2C_SCLK), .I2C_SDAT(I2C_SDAT),
         .SD_CLK(SD_CLK), .SD_CMD(SD_CMD), .SD_DAT(SD_DAT),
@@ -299,8 +300,7 @@ module DE2115camera(
     assign HSMC_CLKOUT_P1 = HSMC_CLKIN_P1; assign HSMC_CLKOUT_P2 = HSMC_CLKIN_P2;
     assign HSMC_CLKOUT0 = HSMC_CLKIN0;
     assign SMA_CLKOUT = SMA_CLKIN;
-    assign PS2_CLK = 1'bz; assign PS2_DAT = 1'bz;
-    assign PS2_CLK2 = 1'bz; assign PS2_DAT2 = 1'bz;
+    // PS2 gérés par soc_core (ps2_host : clavier PS2_CLK/DAT, souris PS2_CLK2/DAT2)
     assign AUD_XCK = 1'b0; assign AUD_DACDAT = 1'b0;
     assign EEP_I2C_SCLK = 1'b0;
 

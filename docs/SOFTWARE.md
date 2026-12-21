@@ -38,16 +38,28 @@ Reset → ROM @ 0x0
   ├─ 2. Tente SD card (timeout 100ms)
   │    ├─ OK  → "SDCard\n" → lit 2 Mo (4096 secteurs) → SDRAM
   │    │        → "SDRAM\n" → cherche marqueur → memmove → "Jump\n" → jr 0x1000_0000
-  │    └─ KO  → "PROG?\n" → attend 1er octet UART
-  │         ├─ '#' → reçoit marqueur (32 o) + 64 Ko → SDRAM
-  │         │        → "UART\n" → "SDRAM\n" → "Jump\n" → jr
-  │         └─ autre → RESET (retour _start)
+  │    └─ KO  → "PROG?\n" → boucle de commandes UART (timeout 2 s sur la 1ère,
+  │         puis attente indéfinie ; timeout initial seul → fallback flash)
+  │         ├─ '#' → protocole v2 de chargement appli (voir ci-dessous)
+  │         ├─ 'T' → autotest complet + séquence caméra (tools/autotest_check.py)
+  │         └─ 'C' → séquence caméra seule
 ```
 
-### Marqueur (32 octets)
+### Protocole v2 de chargement UART (commande '#', 460800 bauds)
 
 ```
-###RISCV_STARTUP_BOOT_ENTRY###=>\0\0
+PC → carte : '#' + marqueur 32 o + len u32 LE + crc32(payload) u32 LE
+carte → PC : "READY\n"            (ou "ERR LEN\n" si len==0 ou > 64 Ko)
+PC → carte : payload (len octets, ≤ 64 Ko) → SDRAM @ 0x1000_0020
+carte → PC : "SDRAM\n" puis "CRC OK\n" + "Jump\n" → jr 0x1000_0000
+             (si CRC faux : "CRC KO\n", retour au prompt PROG?)
+```
+CRC32 = zlib.crc32 (poly 0xEDB88320 réfléchi), identique au `crc32_update()` du bootloader.
+
+### Marqueur (32 octets exacts)
+
+```
+###RISCV_STARTUP_BOOT_ENTRY###=>
 ```
 
 ### Outils PC
@@ -55,7 +67,8 @@ Reset → ROM @ 0x0
 | Outil | Usage |
 |---|---|
 | `tools/make_sd_image.py` | Crée image SD 2 Mo : `python make_sd_image.py app.bin -o sd.img` |
-| `tools/uart_prog.py` | Programme via UART : `python uart_prog.py app.bin --port /dev/ttyUSB0` |
+| `tools/uart_prog.py` | Charge l'appli via UART (protocole v2, CRC vérifié) : `python uart_prog.py app.bin --port COM3` |
+| `tools/autotest_check.py` | Validation auto : `python autotest_check.py --port COM3 [--prog] [--app main.bin]` |
 
 ### Logs UART système (460800 bauds)
 
@@ -191,5 +204,5 @@ target create riscv.riscv riscv -chain-position riscv.cpu
 | `sw/boot/` | bootloader.S (SD + UART fallback) |
 | `sw/app/` | main.c (application) |
 | `sw/` | main_hal.c (demo HAL) |
-| `tools/` | make_sd_image.py, uart_prog.py |
+| `tools/` | make_sd_image.py, uart_prog.py (protocole v2), autotest_check.py, de2115.py (API pilotable par Vibe — voir skill `.vibe/skills/de2115-card/`) |
 | `hal/` | de2115_regs.h, de2115_hal.h/.c, graphics.h/.c, font8x8.h/.c |

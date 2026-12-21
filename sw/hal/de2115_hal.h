@@ -70,28 +70,20 @@ void spi_slave_set_tx(uint8_t data);
 uint8_t spi_slave_get_rx(void);
 bool spi_slave_rx_valid(void);
 
-/* ===================== DMA ===================== */
-/* Configurer et lancer un transfert simple */
-void dma_transfer(uint32_t src, uint32_t dst, uint32_t len,
-                  uint8_t src_type, uint8_t dst_type);
-
-/* Chaîne de descripteurs */
-void dma_chain(dma_desc_t *descs, uint32_t count);
-
-/* Attendre fin DMA (polling) */
+/* ===================== DMA exclusif (dma_xfer @ 0x2000_00C0, seul DMA) ===================== */
+/* Wrappers au-dessus de sw/hal/dma.h (dma2_*). Transferts à source/cible
+ * verrouillées : le CPU est suspendu sur la ressource verrouillée. */
 void dma_wait_done(void);
 bool dma_is_busy(void);
 uint32_t dma_progress(void);
 
-/* Helpers spécialisés */
+/* Helpers spécialisés (bloquants) */
 void dma_sdram_to_sdram(uint32_t src, uint32_t dst, uint32_t len);
-void dma_sdram_to_sdcard(uint32_t sdram_addr, uint32_t sd_block, uint32_t len);
-void dma_sdcard_to_sdram(uint32_t sd_block, uint32_t sdram_addr, uint32_t len);
 void dma_sdram_to_bram(uint32_t sdram_addr, uint32_t bram_base, uint32_t len);
 void dma_bram_to_sdram(uint32_t bram_base, uint32_t sdram_addr, uint32_t len);
 
-/* Image VGA : SDRAM → SRAM (frame buffer) */
-void dma_image_to_vga(uint32_t sdram_addr, uint32_t pixels);
+/* Image VGA : SDRAM → SRAM (frame buffer, octets) — op DMA2_OP_SD_SRAM */
+void dma_image_to_vga(uint32_t sdram_addr, uint32_t bytes);
 
 /* ===================== IRQ ===================== */
 void irq_init(void);

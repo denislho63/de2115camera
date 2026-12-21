@@ -117,9 +117,17 @@ font_lut:
     .word font_eq
     .word font_T, font_P, font_V, font_K, font_p, font_L
 
+# LUT masques 4 pixels (nibble n -> mot 32 bits) : octet 0 (pixel x) = bit 3 de n,
+# octet 3 (pixel x+3) = bit 0 de n. Utilisée par vga_putchar rapide (2 sw/ligne).
+mask4_lut:
+    .word 0x00000000, 0xFF000000, 0x00FF0000, 0xFFFF0000
+    .word 0x0000FF00, 0xFF00FF00, 0x00FFFF00, 0xFFFFFF00
+    .word 0x000000FF, 0xFF0000FF, 0x00FF00FF, 0xFFFF00FF
+    .word 0x0000FFFF, 0xFF00FFFF, 0x00FFFFFF, 0xFFFFFFFF
+
 # Palette voies analyseur logique : 4 couleurs alternées de ligne en ligne.
 # Bandes en blanc donc le noir est visible.
-la_col: .word 0x001F, 0xF800, 0x07E0, 0x0000       # bleu, rouge, vert, noir
+la_col: .word 0x03, 0xE0, 0x1C, 0x00               # 8bpp RRRGGGBB : bleu, rouge, vert, noir
 
 # Noms des 16 voies (mode réel D5M, LA_TESTMODE 0) pour la liste en haut à droite.
 # Glyphe dispo uniquement : 0-9 A-F S t a r i n g = T P V K p L
@@ -176,7 +184,7 @@ _start:
     li   a0, 0                  # col 0
     li   a1, 0                  # line 0
     la   a2, str_starting       # chaîne
-    li   a3, 0x7E0              # vert
+    li   a3, 0x1C               # vert 8bpp (GGG=111)
     call vga_puts
 
     # ---- Auto-test caméra prioritaire : SW[2]=1 OU KEY[1] enfoncée ----
@@ -201,7 +209,7 @@ _start:
     li   a0, 0
     li   a1, 2
     la   a2, str_testtag
-    li   a3, 0xFFFF
+    li   a3, 0xFF
     call vga_puts
     li   a0, 3
     li   a1, 'T'
@@ -210,19 +218,19 @@ _start:
     li   a0, 3
     call hex_show              # HEX=3 si tag_hex8 a retourné
     # ligne 4 : putchar seul ("A=")
-    li   a0, 0; li   a1, 4; li   a2, 'A'; li   a3, 0xFFFF
+    li   a0, 0; li   a1, 4; li   a2, 'A'; li   a3, 0xFF
     call vga_putchar
-    li   a0, 1; li   a1, 4; li   a2, '='; li   a3, 0xFFFF
+    li   a0, 1; li   a1, 4; li   a2, '='; li   a3, 0xFF
     call vga_putchar
     li   a0, 4
     call hex_show              # HEX=4 si putchar a retourné
     # ligne 5 : puthex8 seul
-    li   a0, 0; li   a1, 5; li   a2, 0x12345678; li   a3, 0x7E0
+    li   a0, 0; li   a1, 5; li   a2, 0x12345678; li   a3, 0x1C
     call vga_puthex8
     li   a0, 5
     call hex_show              # HEX=5 si puthex8 a retourné
     # ligne 6 : clear_line en rouge (barre rouge si OK)
-    li   a0, 6; li   a1, 0xF800
+    li   a0, 6; li   a1, 0xE0
     call vga_clear_line
     li   a0, 6
     call hex_show              # HEX=6 si clear_line a retourné
@@ -745,7 +753,7 @@ vga_th_store:
     # a0 = col (a3 en entrée) → on doit déplacer : sauver col dans s1? frame pleine. Utilisons t0? non, buf.
     # Solution : col passé dans a3, on le remet dans a0 ici (a3 sera écrasé par la couleur après)
     mv   t1, a3              # col
-    li   a3, 0xFFFF          # blanc
+    li   a3, 0xFF            # blanc 8bpp
     mv   a0, t1
     call vga_puts
     lw   ra, 0(sp)
@@ -797,10 +805,10 @@ la_clr_txt:
     li   t0, 3
     bltu a0, t0, la_clr_txt
     # remplissage rapide (sw directs) de la zone chronogramme : y 80..335, BLANC
-    # adresse = 0x50000000 + 80*1280 = 0x50019000, nb mots = 256*320 = 81920
-    li   t0, 0x50019000
-    li   t1, 81920
-    li   t2, -1               # 0xFFFFFFFF = 2 pixels blancs
+    # 8 bpp : adresse = 0x50000000 + 80*640 = 0x5000C800, nb mots = 256*160 = 40960
+    li   t0, 0x5000C800
+    li   t1, 40960
+    li   t2, -1               # 0xFFFFFFFF = 4 pixels blancs 8 bpp
 la_fill:
     beqz t1, la_fill_done
     sw   t2, 0(t0)
@@ -814,10 +822,10 @@ la_sep_loop:
     li   t3, 320
     bgeu t1, t3, la_sep_done  # tant que y < 320
     li   t0, 0x50000000
-    li   t3, 1280
+    li   t3, 640
     mul  t3, t1, t3
-    add  t0, t0, t3           # adresse ligne y
-    li   t3, 320              # 320 mots = 640 px noirs
+    add  t0, t0, t3           # adresse ligne y (8 bpp : 640 octets/ligne)
+    li   t3, 160              # 160 mots = 640 px noirs
 la_sep_row:
     beqz t3, la_sep_next
     sw   zero, 0(t0)
@@ -832,7 +840,7 @@ la_sep_done:
     li   a0, 0
     li   a1, 0
     la   a2, str_la
-    li   a3, 0x07E0
+    li   a3, 0x1C
     call vga_puts
     # liste des voies en haut à droite : 2 colonnes (0-7 / 8-F), lignes 0..7, blanc
     li   s7, 0
@@ -849,7 +857,7 @@ la_n_col:
     slli t1, s7, 2
     add  t0, t0, t1
     lw   a2, 0(t0)            # chaîne "<num><nom>"
-    li   a3, 0xFFFF           # blanc sur fond noir
+    li   a3, 0xFF             # blanc sur fond noir (8 bpp)
     call vga_puts
     addi s7, s7, 1
     j    la_names_loop
@@ -898,11 +906,11 @@ la_border_x:
     bgeu s5, t0, la_border_done
     mv   a0, s5
     li   a1, 78
-    li   a2, 0xFFFF
+    li   a2, 0xFF
     call vga_plot
     mv   a0, s5
     li   a1, 336
-    li   a2, 0xFFFF
+    li   a2, 0xFF
     call vga_plot
     addi s5, s5, 1
     j    la_border_x
@@ -913,11 +921,11 @@ la_border_y:
     bgeu s5, t0, la_border_done2
     li   a0, 0
     mv   a1, s5
-    li   a2, 0xFFFF
+    li   a2, 0xFF
     call vga_plot
     li   a0, 639
     mv   a1, s5
-    li   a2, 0xFFFF
+    li   a2, 0xFF
     call vga_plot
     addi s5, s5, 1
     j    la_border_y
@@ -1154,7 +1162,7 @@ autotest_i2c_done:
     li   a0, 0
     li   a1, 7
     la   a2, str_cam
-    li   a3, 0xFFFF
+    li   a3, 0xFF
     call vga_puts
     li   a0, 7
     call hex_show              # HEX=7 si CAP affiché
@@ -1329,23 +1337,22 @@ autotest_disp:
     li   t1, 0x50000000
     li   t3, 72
     li   t4, CAM_W
-    mul  t3, t3, t4
-    slli t3, t3, 1            # dst offset = 72*640*2 octets
+    mul  t3, t3, t4           # dst offset = 72*640 octets (8 bpp : 640 octets/ligne)
     add  t1, t1, t3
     li   t5, CAMH - 72         # 408 lignes à copier (lignes 72..479)
 autotest_copy_y:
     beqz t5, autotest_show
-    li   t2, 320              # 320 mots 32 bits par ligne (640 pixels)
+    li   t2, 160              # 160 mots 32 bits par ligne (640 pixels 8 bpp)
 autotest_copy_x:
     beqz t2, autotest_copy_y_next
-    # TEST : motif direct en SRAM (pas de lecture SDRAM) — meme géométrie que le remplissage BUF0
-    # t5 = ligne restante (408..1), t2 = mots restants dans la ligne (320..1)
-    # ligne image = 408 - t5 + 72 ; col mot = 320 - t2
+    # TEST : motif direct en SRAM (pas de lecture SDRAM) — géométrie 8 bpp
+    # t5 = ligne restante (408..1), t2 = mots restants dans la ligne (160..1)
+    # ligne image = 408 - t5 + 72 ; col mot = 160 - t2
     li   t3, 408
     sub  t3, t3, t5           # ligne courante 0..407
     addi t3, t3, 72           # ligne camera équivalente 72..479
-    li   t4, 320
-    sub  t4, t4, t2           # index mot dans la ligne 0..319
+    li   t4, 160
+    sub  t4, t4, t2           # index mot dans la ligne 0..159
     # diagonales vertes : (ligne + col_mot) mod 64 < 6
     add  a4, t3, t4
     andi a4, a4, 63
@@ -1372,22 +1379,25 @@ fb3:
     li   t6, 1
 fbd:
     bnez t6, fblue
-    srli a4, t4, 5
+    srli a4, t4, 4             # bandes verticales 64 px = 16 mots de 4 px
     andi a4, a4, 1
     beqz a4, fwhite
-    li   a4, 0xF800
+    li   a4, 0xE0             # rouge 8bpp
     j    fgo
 fblue:
-    li   a4, 0x001F
+    li   a4, 0x03             # bleu 8bpp
     j    fgo
 fgreen:
-    li   a4, 0x07E0            # vert
+    li   a4, 0x1C             # vert 8bpp
     j    fgo
 fwhite:
-    li   a4, 0xFFFF
+    li   a4, 0xFF             # blanc 8bpp
 fgo:
-    slli a4, a4, 16
-    or   t3, a4, a4
+    andi a4, a4, 0xFF
+    slli t3, a4, 8
+    or   a4, a4, t3
+    slli t3, a4, 16
+    or   t3, a4, t3           # {c,c,c,c} = 4 pixels identiques
     sw   t3, 0(t1)
     addi t0, t0, 4
     addi t1, t1, 4
@@ -1402,7 +1412,7 @@ autotest_show:
     li   a0, 0
     li   a1, 7
     la   a2, str_shw
-    li   a3, 0xF800
+    li   a3, 0xE0
     call vga_puts
     li   a0, 8
     call hex_show              # HEX=8 si autotest_show atteint (écrasé ensuite par count)
@@ -1647,38 +1657,41 @@ rgb565_gray:
 # ============================================================================
 # ============================================================================
 #  routines VGA texte — affichage de valeurs sur l'écran VGA
-#  Frame buffer SRAM @ 0x5000_0000, 640x480, RGB565 (16 bits/pixel)
-#  2 pixels par mot 32 bits CPU : pixel pair en [15:0], impair en [31:16]
+#  Frame buffer SRAM @ 0x5000_0000, 640x480, 8 bpp (1 octet = 1 pixel RRRGGGBB ou gris)
+#  4 pixels par mot 32 bits CPU : pixel x%4=0 en [7:0], 1 en [15:8], 2 en [23:16], 3 en [31:24]
 # ============================================================================
 .equ VGA_FB,     0x50000000
 .equ VGA_W,      640
-.equ TXT_WHITE,  0xFFFF
-.equ TXT_GREEN,  0x07E0
-.equ TXT_RED,    0xF800
+.equ TXT_WHITE,  0xFF
+.equ TXT_GREEN,  0x1C
+.equ TXT_RED,    0xE0
 
-# ---- vga_plot(a0=x, a1=y, a2=color565) — trace 1 pixel (RMW sur mot 32 bits) ----
+# ---- vga_plot(a0=x, a1=y, a2=color8) — trace 1 pixel 8 bpp (RMW sur mot 32 bits) ----
 vga_plot:
     li   t0, VGA_W
     mul  t1, a1, t0          # y*640
-    add  t1, t1, a0          # pixel index
-    slli t1, t1, 1           # byte offset
+    add  t1, t1, a0          # offset octet = y*640 + x
     li   t2, 0xFFFFFFFC
     and  t3, t1, t2
     li   t0, VGA_FB
     add  t3, t3, t0          # word addr
     lw   t4, 0(t3)
-    andi t5, t1, 2
-    beqz t5, lapx_lo
-    slli a2, a2, 16
-    li   t6, 0x0000FFFF
+    andi t5, t1, 3
+    slli t5, t5, 3           # shift = (x%4)*8
+    li   t6, 0xFF
+    sll  t6, t6, t5          # mask = 0xFF << shift
+    not  t6, t6              # ~mask
     and  t4, t4, t6
-    j    vga_plot_or
-lapx_lo:
-    li   t6, 0xFFFF0000
-    and  t4, t4, t6
-vga_plot_or:
+    andi a2, a2, 0xFF
+    sll  a2, a2, t5
     or   t4, t4, a2
     sw   t4, 0(t3)
+    ret
+
+# ---- vga_w4(a0=adresse mot 32 bits, a1=valeur) — pose 4 octets d'un coup, SANS read ----
+#  Sert pour les polices (2 mots = 8 px) et les traits horizontaux alignés 4 px.
+vga_w4:
+    sw   a1, 0(a0)
     ret
 
 # ---- la_num_char(a0=x px, a1=y px, a2=index font_lut 0..15, a3=color) — 8x8 px ----
@@ -1735,8 +1748,9 @@ la_nc_done:
     addi sp, sp, 32
     ret
 
-# ---- vga_putchar(a0=col, a1=line, a2=ascii, a3=color) — 8x8 pixels ----
-#  Utilise s0-s3, sauvegarde sur stack. Appelle vga_plot.
+# ---- vga_putchar(a0=col, a1=line, a2=ascii, a3=color8) — 8x8 pixels, RAPIDE ----
+#  2 écritures 32 bits par ligne de glyphe (8 px = 2 mots), sans read préalable.
+#  Utilise s0-s3, sauvegarde sur stack.
 vga_putchar:
     addi sp, sp, -32
     sw   ra, 0(sp)
@@ -1812,46 +1826,48 @@ vga_c_K:    li a2, 28; j vga_c_lut
 vga_c_p:    li a2, 29; j vga_c_lut
 vga_c_L:    li a2, 30; j vga_c_lut
 vga_c_lut:
+    # Rendu rapide 8 bpp : pour chaque ligne du glyphe (8 px = 8 octets),
+    # 2 écritures 32 bits sans read : w = mask4_lut[nibble] & fgword (bg=0).
+    # col*8 est multiple de 8 -> word addr alignée : base = VGA_FB/4 + line*1280 + col*2.
     la   t0, font_lut
     slli t1, a2, 2
     add  t0, t0, t1
-    lw   s3, 0(t0)           # glyph ptr
-    li   t2, 0               # dy
-vga_c_row:
-    lbu  t5, 0(s3)           # will reload per row below
-    li   t3, 0               # dx
-vga_c_col:
-    add  t4, s3, t2
-    lbu  t5, 0(t4)           # glyph row bits
-    li   t6, 7
-    sub  t6, t6, t3
-    srl  t5, t5, t6
-    andi t5, t5, 1
-    beqz t5, vga_c_bg
-    mv   a3, s2
-    j    vga_c_plot
-vga_c_bg:
-    li   a3, 0
-vga_c_plot:
-    slli a0, s0, 3
-    add  a0, a0, t3          # x
-    slli a1, s1, 3
-    add  a1, a1, t2          # y
-    mv   a2, a3
-    # sauvegarde t2,t3,s3 autour de l'appel (vga_plot clobber t0-t6)
-    sw   t2, 20(sp)
-    sw   t3, 24(sp)
-    sw   s3, 28(sp)
-    call vga_plot
-    lw   t2, 20(sp)
-    lw   t3, 24(sp)
-    lw   s3, 28(sp)
-    addi t3, t3, 1
-    li   t6, 8
-    blt  t3, t6, vga_c_col
+    lw   s3, 0(t0)           # s3 = glyph ptr
+    andi s2, s2, 0xFF        # s2 = fg
+    slli t0, s2, 8
+    or   s2, s2, t0
+    slli t0, s2, 16
+    or   s2, s2, t0          # s2 = fgword {fg,fg,fg,fg}
+    li   t0, 0x14000000      # VGA_FB >> 2
+    li   t1, 1280
+    mul  t1, s1, t1          # line*1280
+    slli s0, s0, 1           # col*2
+    add  s0, s0, t1
+    add  s0, s0, t0          # s0 = word addr de base
+    li   t2, 0               # row
+vga_c8_row:
+    li   t0, 8
+    bgeu t2, t0, vga_c8_done
+    lbu  t1, 0(s3)           # bits = glyph[row]
+    addi s3, s3, 1
+    srli t3, t1, 4           # nibble haut = pixels x..x+3
+    andi t4, t1, 15          # nibble bas  = pixels x+4..x+7
+    la   t0, mask4_lut
+    slli t3, t3, 2
+    add  t0, t0, t3
+    lw   t5, 0(t0)
+    and  t5, t5, s2          # w0 = mask & fgword
+    sw   t5, 0(s0)           # 1er mot 32 bits (4 octets, sans read)
+    la   t0, mask4_lut
+    slli t4, t4, 2
+    add  t0, t0, t4
+    lw   t5, 0(t0)
+    and  t5, t5, s2          # w1
+    sw   t5, 4(s0)           # 2e mot 32 bits
+    addi s0, s0, 160         # ligne suivante : +640 octets = +160 mots
     addi t2, t2, 1
-    li   t6, 8
-    blt  t2, t6, vga_c_row
+    j    vga_c8_row
+vga_c8_done:
     lw   ra, 0(sp)
     lw   s0, 4(sp)
     lw   s1, 8(sp)
@@ -1931,15 +1947,17 @@ vga_ps_done:
     addi sp, sp, 24
     ret
 
-# ---- vga_clear_screen(a0=color565) — remplit tout le frame buffer (153600 mots 32 bits) ----
+# ---- vga_clear_screen(a0=color8) — remplit tout le frame buffer 8 bpp (76800 mots 32 bits) ----
 vga_clear_screen:
     li   t0, VGA_FB
-    li   t1, 153600           # 640*480/2 mots 32 bits
-    li   t2, 0                # col counter pour reuse... non, simple loop
+    li   t1, 76800           # 640*480/4 mots 32 bits (4 pixels 8 bpp par mot)
+    andi a0, a0, 0xFF
+    slli t3, a0, 8
+    or   a0, a0, t3          # {c,c} en [15:0]
+    slli t3, a0, 16
+    or   t3, a0, t3          # {c,c,c,c} = 4 pixels identiques
 vga_cls_loop:
     beqz t1, vga_cls_done
-    slli t3, a0, 16
-    or   t3, t3, a0          # {color, color} = 2 pixels identiques
     sw   t3, 0(t0)
     addi t0, t0, 4
     addi t1, t1, -1
