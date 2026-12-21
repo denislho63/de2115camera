@@ -26,7 +26,10 @@ module uart_sys #(parameter CLK_FREQ = 50_000_000, parameter BAUD = 460800) (
 
     // Pins UART
     output wire        txd,
-    input  wire        rxd
+    input  wire        rxd,
+
+    // Debug pour l'analyseur logique (mode LA_UART_MODE de la_config.v)
+    output wire [13:0] dbg   // {rx_shift[9:0], rx_active, rx_valid, tx_busy, rxd_sync2}
 );
     localparam [15:0] DIV_DEFAULT = CLK_FREQ / BAUD;  // ≈ 217 pour 460800 @ 100 MHz
 
@@ -50,6 +53,7 @@ module uart_sys #(parameter CLK_FREQ = 50_000_000, parameter BAUD = 460800) (
     reg        rxd_sync1, rxd_sync2;
 
     assign txd = txd_r;
+    assign dbg = {rx_shift, rx_active, rx_valid, tx_busy, rxd_sync2};
 
     always @(posedge clk or negedge rstn) begin
         if (!rstn) begin

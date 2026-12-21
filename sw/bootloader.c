@@ -724,7 +724,9 @@ void boot_main(void) {
             } else if (c == 'C') {
                 autotest_cam();                /* séquence caméra seule */
             } else if (c == 'L') {
-                autotest_la_dump();            /* dump analyseur logique sur UART */
+                autotest_la_dump();            /* dump analyseur logique sur UART (acquisition libre) */
+            } else if (c == 'U') {
+                autotest_la_dump_trig();       /* dump LA avec trigger compilé (ex: UART, mode LA_UART_MODE) */
             } else if (c == 0 && first) {
                 break;                         /* timeout 2 s -> flash */
             }

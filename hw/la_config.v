@@ -15,8 +15,14 @@
 //`define LA_TESTMODE
 // Mode VGA : `define LA_VGA_MODE active = sonde les signaux VGA
 //             (bit0=clk bit1=HS bit2=blank_n bit3..5=R/G/B[0] bit6=VS) — debug affichage.
-`define LA_VGA_MODE
-`ifdef LA_VGA_MODE
+// Mode UART : `define LA_UART_MODE active = sonde l'UART système (voir ci-dessous).
+`define LA_UART_MODE
+//`define LA_VGA_MODE
+`ifdef LA_UART_MODE
+`define LA_SAMPLE_DIV 1       // 50 MHz, fenêtre 20,5 µs ≈ 9,4 bits à 460800 bauds (108 éch/bit)
+`define LA_TRIG_BIT   7       // front montant de rx_active (bit7) = début du bit start RX
+                           // autres : 3=tx_wr (début émission TX), 6=rx_valid (octet reçu), 31=libre
+`elsif LA_VGA_MODE
 `define LA_SAMPLE_DIV 2       // 25 MHz = 1 échantillon/pixel, fenêtre 1024 px > 1 ligne (800 px)
 `define LA_TRIG_BIT   6       // front montant de VGA_VS (bit 6) = fin de vsync
 `elsif LA_TESTMODE
@@ -48,9 +54,21 @@ module la_signals (
     input  wire [7:0]  vga_r,
     input  wire [7:0]  vga_g,
     input  wire [7:0]  vga_b,
+    // signaux UART sys (mode LA_UART_MODE)
+    input  wire        uart_txd,
+    input  wire        uart_rxd,
+    input  wire [13:0] uart_dbg,   // {rx_shift[9:0], rx_active, rx_valid, tx_busy, rxd_sync2}
+    input  wire        uart_tx_wr, // strobe écriture registre DATA (lance TX)
+    input  wire        uart_rx_rd, // strobe lecture registre DATA (clear rx_valid)
     output wire [15:0] la_bus
 );
-`ifdef LA_VGA_MODE
+`ifdef LA_UART_MODE
+    // ---- Signaux UART sys (domaine clk_sys) ----
+    // bit0=TXD pin   bit1=RXD pin   bit2=rxd_sync2   bit3=tx_wr   bit4=rx_rd
+    // bit5=tx_busy   bit6=rx_valid  bit7=rx_active   bits15..8=rx_shift[7:0]
+    assign la_bus = {uart_dbg[11:4], uart_dbg[3], uart_dbg[2], uart_dbg[1],
+                     uart_rx_rd, uart_tx_wr, uart_dbg[0], uart_rxd, uart_txd};
+`elsif LA_VGA_MODE
     // ---- Signaux VGA (domaine vga_clk 25 MHz) synchronisés sur clk_sys (50 MHz) ----
     // bit0 = vga_clk   bit1 = vga_hs   bit2 = vga_blank_n
     // bit3 = vga_r[0]   bit4 = vga_g[0]  bit5 = vga_b[0]

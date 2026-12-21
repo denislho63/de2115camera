@@ -861,8 +861,8 @@ void autotest_cam(void) {
  *  Protocole : "DUMP LA <count-hex8> <size-hex8>\n" + lignes hex (16 o/ligne,
  *  échantillons 16 bits en little endian) + "DUMP END SUM=<hex8>\n"
  * ==========================================================================*/
-void autotest_la_dump(void) {
-    LA_TRIG = 31u;                    /* acquisition libre */
+static void la_dump(int free_run) {
+    if (free_run) LA_TRIG = 31u;      /* acquisition libre ; sinon trigger compilé (LA_TRIG_BIT) */
     LA_CTRL = 1u;
     for (volatile uint32_t i = 8000000u; i; i--)
         if (LA_STAT & 4u) break;
@@ -895,4 +895,12 @@ void autotest_la_dump(void) {
     at_uart_puts("DUMP END SUM=");
     at_uart_hex8(sum);
     at_uart_puts("\n");
+}
+
+void autotest_la_dump(void) {
+    la_dump(1);                        /* acquisition libre */
+}
+
+void autotest_la_dump_trig(void) {
+    la_dump(0);                        /* trigger compilé LA_TRIG_BIT (ex: start bit RX en mode UART) */
 }

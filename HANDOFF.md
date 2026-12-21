@@ -428,6 +428,14 @@ Protocole : `DUMP <SRC> <addr-hex8> <size-hex8>\n` + lignes de 16 octets en hex 
 **Sondage VGA par l'analyseur logique** (2026-12-21) : `hw/la_config.v` gagne un mode `` `define LA_VGA_MODE `` (activé) : `la_bus` = bit0 `vga_clk`, bit1 `VGA_HS`, bit2 `VGA_BLANK_N`, bit3..5 `R/G/B[0]`, bit6 `VGA_VS`, avec synchroniseur 2 bascules (CDC vga_clk 25 MHz → clk_sys 50 MHz) + `set_false_path` correspondant dans `DE2115camera.sdc` (sinon hold −1,9 ns). `LA_SAMPLE_DIV=2` (1 éch/px), trigger bit6 (front montant VS). Câblé dans `soc_core.v` (ports vga_* de `la_signals`).
 **Commande UART `L`** au prompt `PROG?` → `autotest_la_dump()` : acquisition LA 1024 éch. + dump UART `DUMP LA <count8> <size8>` + hex + `DUMP END SUM=`. Côté PC : `python tools/de2115.py la --port COM3 --analyze [--div 2]` → `la_capture()` + `analyze_vga()` mesurent période HS (attendu 800 px), largeur sync HS (96 px), blank low (160 px), sync VS (2 lignes = 1600 px), toggles clk → verdict OK/KO (testé hors carte avec échantillons synthétiques OK/KO).
 
+## 22. Mode LA UART (2026-12-21)
+
+Pour sonder l'UART système (460800 8N1, pins **UART_TXD=G9, UART_RXD=G12**, 3.3-V LVTTL ; ne PAS utiliser CTS/RTS côté PC) : dans `hw/la_config.v`, remplacer `` `define LA_VGA_MODE `` par `` `define LA_UART_MODE ``. `LA_SAMPLE_DIV=1` (50 MHz, fenêtre 20,5 µs ≈ 9,4 bits, ~108 éch/bit), trigger bit7 = front montant de `rx_active` (début du bit start RX ; autres choix : 3=`tx_wr` début émission, 6=`rx_valid`, 31=libre).
+
+`la_bus` : bit0=TXD pin, bit1=RXD pin, bit2=`rxd_sync2`, bit3=`tx_wr` (strobe écriture DATA), bit4=`rx_rd`, bit5=`tx_busy`, bit6=`rx_valid`, bit7=`rx_active`, bits15..8=`rx_shift[7:0]`. Nouveau port `dbg[13:0]` sur `uart_sys` (`{rx_shift, rx_active, rx_valid, tx_busy, rxd_sync2}`), strobes calculés dans `soc_core.v` (`uart_tx_wr`/`uart_rx_rd` = sel + bus_req + addr DATA).
+
+**Commande UART `U`** → `autotest_la_dump_trig()` : comme `L` mais sans forcer `LA_TRIG=31` (le trigger compilé `LA_TRIG_BIT` est utilisé). Côté PC : `python tools/de2115.py lau --port COM3 [--byte A]` envoie `U`, attend 0,3 s (armement), envoie l'octet de trigger, puis `decode_uart()` décode les trames 8N1 sur RXD/TXD (échantillonnage au centre des bits), mesure le baud effectif (largeur des fronts), compte les strobes HW et lit `rx_shift` final. Note : à div=1 la fenêtre (9,4 bits) ne contient pas le bit de stop → `stop_ok=None` (pas un KO). Testé hors carte sur trame synthétique : `A`=0x41 décodé OK, baud mesuré 458716.
+
 ## 16. Liens utiles
 
 - PicoRV32 : https://github.com/YosysHQ/picorv32

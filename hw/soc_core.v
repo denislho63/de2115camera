@@ -201,6 +201,9 @@ module soc_core (
     wire [31:0] la_rdata;
     wire        la_ready;
     wire [15:0] la_bus;
+    wire [13:0] uart_dbg;      // debug uart_sys (mode LA_UART_MODE)
+    wire        uart_tx_wr;    // strobe écriture registre DATA uart_sys (lancement TX)
+    wire        uart_rx_rd;    // strobe lecture registre DATA uart_sys (clear rx_valid)
     wire [1:0]  cam_buf_status;
     wire [4:0]  ccd_dbg;
 
@@ -470,7 +473,9 @@ module soc_core (
     uart_sys u_uart_sys (.clk(clk_cpu), .rstn(rstn),
         .sel(sel_uart_sys), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
         .we(bus_req && |bus_wstrb), .rdata(uart_sys_rdata), .ready(uart_sys_ready),
-        .txd(UART_TXD), .rxd(UART_RXD));
+        .txd(UART_TXD), .rxd(UART_RXD), .dbg(uart_dbg));
+    assign uart_tx_wr = sel_uart_sys && bus_req && (|bus_wstrb) && (bus_addr[3:2] == 2'b00);
+    assign uart_rx_rd = sel_uart_sys && bus_req && (~|bus_wstrb) && (bus_addr[3:2] == 2'b00);
     uart_periph u_uart_app (.clk(clk_cpu), .rstn(rstn),
         .sel(sel_uart), .addr(bus_addr[3:2]), .wdata(bus_wdata), .wstrb(bus_wstrb),
         .we(bus_req && |bus_wstrb), .rdata(uart_app_rdata), .ready(uart_app_ready),
@@ -557,6 +562,8 @@ module soc_core (
         .key1(KEY[1]), .ccd_dbg(ccd_dbg),
         .vga_clk(vga_clk), .vga_hs(VGA_HS), .vga_vs(VGA_VS),
         .vga_blank_n(VGA_BLANK_N), .vga_r(VGA_R), .vga_g(VGA_G), .vga_b(VGA_B),
+        .uart_txd(UART_TXD), .uart_rxd(UART_RXD), .uart_dbg(uart_dbg),
+        .uart_tx_wr(uart_tx_wr), .uart_rx_rd(uart_rx_rd),
         .la_bus(la_bus)
     );
     logic_analyzer #(.DEPTH(1024), .SAMPLE_DIV(`LA_SAMPLE_DIV), .DEFAULT_TRIG(`LA_TRIG_BIT)) u_la (

@@ -90,41 +90,136 @@ def autotest(port=None, prog=False, app=None, outdir="autotest_out", timeout=240
     return report
 
 
+def _read_la_dump(ser, timeout=30):
+    """Parse le bloc DUMP LA sur le port série ouvert.
+    Retourne {"count": int, "samples": [int 16 bits], "sum_ok": bool}."""
+    import re
+    hdr = re.compile(rb"DUMP LA ([0-9A-Fa-f]{8}) ([0-9A-Fa-f]{8})")
+    end = re.compile(rb"DUMP END SUM=([0-9A-Fa-f]{8})")
+    hexline = re.compile(rb"^[0-9A-Fa-f]+$")
+    data = bytearray()
+    state = 0
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        line = ser.readline().strip()
+        if not line:
+            continue
+        if state == 0:
+            m = hdr.match(line)
+            if m:
+                count = int(m.group(1), 16)
+                state = 1
+        elif state == 1:
+            m = end.search(line)
+            if m:
+                sum_ok = (sum(data) & 0xFFFFFFFF) == int(m.group(1), 16)
+                samples = [data[i] | (data[i + 1] << 8) for i in range(0, len(data) - 1, 2)]
+                return {"count": count, "samples": samples, "sum_ok": sum_ok}
+            if hexline.match(line) and len(line) % 2 == 0:
+                data.extend(bytes.fromhex(line.decode()))
+    raise TimeoutError("pas de DUMP LA complet reçu")
+
+
 def la_capture(port, timeout=30, url=None):
     """Envoie 'L' au prompt PROG? et parse le bloc DUMP LA.
     Retourne {"count": int, "samples": [int 16 bits], "sum_ok": bool}."""
-    import re
     ser = _open(port, url)
     try:
         uart_prog.wait_for(ser, b"PROG?", timeout=timeout)
         ser.write(b"L")
-        buf = b""
-        hdr = re.compile(rb"DUMP LA ([0-9A-Fa-f]{8}) ([0-9A-Fa-f]{8})")
-        end = re.compile(rb"DUMP END SUM=([0-9A-Fa-f]{8})")
-        hexline = re.compile(rb"^[0-9A-Fa-f]+$")
-        data = bytearray()
-        state = 0
-        t0 = time.time()
-        while time.time() - t0 < timeout:
-            line = ser.readline().strip()
-            if not line:
-                continue
-            if state == 0:
-                m = hdr.match(line)
-                if m:
-                    count = int(m.group(1), 16)
-                    state = 1
-            elif state == 1:
-                m = end.search(line)
-                if m:
-                    sum_ok = (sum(data) & 0xFFFFFFFF) == int(m.group(1), 16)
-                    samples = [data[i] | (data[i + 1] << 8) for i in range(0, len(data) - 1, 2)]
-                    return {"count": count, "samples": samples, "sum_ok": sum_ok}
-                if hexline.match(line) and len(line) % 2 == 0:
-                    data.extend(bytes.fromhex(line.decode()))
-        raise TimeoutError("pas de DUMP LA complet reçu")
+        return _read_la_dump(ser, timeout)
     finally:
         ser.close()
+
+
+def la_uart_capture(port, byte=b"A", timeout=30, url=None, arm_delay=0.3):
+    """Mode LA_UART_MODE : envoie 'U' (LA armé avec le trigger compilé, ex: start bit RX),
+    attend que la carte soit armée, envoie `byte` pour déclencher, puis parse le DUMP LA."""
+    ser = _open(port, url)
+    try:
+        uart_prog.wait_for(ser, b"PROG?", timeout=timeout)
+        ser.write(b"U")
+        time.sleep(arm_delay)      # la carte arme le LA en quelques µs
+        ser.write(byte)             # octet de trigger (front start sur RXD)
+        return _read_la_dump(ser, timeout)
+    finally:
+        ser.close()
+
+
+def decode_uart(samples, sample_div=1, baud=460800, clk=50_000_000):
+    """Décode une capture LA en mode LA_UART_MODE (la_config.v).
+    bits : 0=TXD 1=RXD 2=rxd_sync2 3=tx_wr 4=rx_rd 5=tx_busy 6=rx_valid 7=rx_active
+           bits 15..8 = rx_shift[7:0]
+    Retourne un dict : octets RX/TX décodés, largeur de bit mesurée (baud effectif),
+    compteurs de strobes HW, octet final de rx_shift."""
+    n = len(samples)
+    fs = clk / sample_div
+    spb = fs / baud                      # échantillons par bit théorique
+
+    def sig(b):
+        return [(s >> b) & 1 for s in samples]
+
+    txd, rxd, sync2 = sig(0), sig(1), sig(2)
+    tx_wr, rx_rd, tx_busy, rx_valid, rx_active = sig(3), sig(4), sig(5), sig(6), sig(7)
+
+    def rises(s):
+        return sum(1 for i in range(1, n) if s[i] == 1 and s[i - 1] == 0)
+
+    def decode(sig_line):
+        """Détecte les bits start (front descendant) et décode 8N1."""
+        out = []
+        i = 1
+        while i < n:
+            if sig_line[i - 1] == 1 and sig_line[i] == 0:
+                byte = 0
+                ok = True
+                for k in range(8):
+                    c = int(i + (k + 1.5) * spb)   # centre du bit de donnée k (start = bit 0)
+                    if c >= n:
+                        ok = False
+                        break
+                    byte |= (sig_line[c] & 1) << k
+                stop = int(i + 10.5 * spb)         # centre du bit de stop
+                # fenêtre 1024 éch = 9,4 bits @div1 : le stop peut être hors fenêtre -> "inconnu"
+                stop_ok = None if stop >= n else bool(sig_line[stop])
+                widths, j, last = [], i + 1, i
+                while j < n and len(widths) < 12:
+                    if sig_line[j] != sig_line[j - 1]:
+                        widths.append(j - last)
+                        last = j
+                    j += 1
+                out.append({"start": i, "byte": byte,
+                            "char": chr(byte) if 32 <= byte < 127 else ".",
+                            "stop_ok": stop_ok, "ok": ok and stop_ok is not False,
+                            "edge_widths": widths[:10]})
+                i = max(i + 1, int(i + 10 * spb))   # saute l'octet (start+8 data+stop = 10 bits)
+            else:
+                i += 1
+        return out
+
+    rx, tx = decode(rxd), decode(txd)
+
+    def med_baud(frames):
+        ws = [w for f in frames for w in f["edge_widths"]]
+        if not ws:
+            return None
+        ws.sort()
+        med = ws[len(ws) // 2]
+        return baud * spb / med if med else None
+
+    rx_shift_final = (samples[-1] >> 8) & 0xFF if n else 0
+    return {
+        "n": n, "spb": round(spb, 2), "fs_mhz": round(fs / 1e6, 3),
+        "rx": rx, "tx": tx,
+        "rx_baud": med_baud(rx), "tx_baud": med_baud(tx),
+        "rx_shift_final": rx_shift_final,
+        "rxd_idle_high": all(v == 1 for v in rxd),
+        "txd_idle_high": all(v == 1 for v in txd),
+        "n_tx_wr": rises(tx_wr), "n_rx_rd": rises(rx_rd),
+        "n_rx_valid": rises(rx_valid), "n_rx_active": rises(rx_active),
+        "n_tx_busy": rises(tx_busy),
+        "sync2_follows_rxd": sum(1 for i in range(n) if sync2[i] != rxd[i]),
+    }
 
 
 def analyze_vga(samples, sample_div=2):
@@ -233,6 +328,12 @@ def main():
     p.add_argument("--analyze", action="store_true", help="analyse les timings VGA (mode LA_VGA_MODE)")
     p.add_argument("--json", default=None)
 
+    p = sub.add_parser("lau", help="capture LA en mode UART (commande 'U' + octet de trigger) + décodage 8N1")
+    p.add_argument("--port", required=True)
+    p.add_argument("--div", type=int, default=1, help="LA_SAMPLE_DIV du .sof (défaut 1 en mode UART)")
+    p.add_argument("--byte", default="A", help="octet envoyé après 'U' pour déclencher le LA (défaut 'A')")
+    p.add_argument("--json", default=None)
+
     args = ap.parse_args()
     if args.cmd == "program":
         ok = program(args.sof, args.cable)
@@ -265,6 +366,28 @@ def main():
             with open(args.json, "w") as f:
                 json.dump(result, f, indent=2, default=str)
         sys.exit(0 if (not args.analyze or result.get("vga", {}).get("ok")) else 1)
+    if args.cmd == "lau":
+        cap = la_uart_capture(args.port, byte=args.byte.encode("latin1")[:1])
+        print(f"LA: count={cap['count']} echantillons={len(cap['samples'])} sum_ok={cap['sum_ok']}")
+        d = decode_uart(cap["samples"], sample_div=args.div)
+        result = {"capture": {"count": cap["count"], "n": len(cap["samples"]), "sum_ok": cap["sum_ok"]},
+                  "uart": d}
+        print(f"fs={d['fs_mhz']} MHz  echantillons/bit theo={d['spb']}")
+        print(f"RXD pin idle haut : {d['rxd_idle_high']}   TXD pin idle haut : {d['txd_idle_high']}")
+        print(f"RX decodes       : {[(f['char'], hex(f['byte']), 'OK' if f['ok'] else 'KO') for f in d['rx']]}")
+        print(f"TX decodes       : {[(f['char'], hex(f['byte']), 'OK' if f['ok'] else 'KO') for f in d['tx']]}")
+        if d["rx_baud"]:
+            print(f"RX baud mesure   : {d['rx_baud']:.0f}  (attendu 460800)")
+        if d["tx_baud"]:
+            print(f"TX baud mesure   : {d['tx_baud']:.0f}  (attendu 460800)")
+        print(f"rx_shift final   : {d['rx_shift_final']:#04x}   ecarts rxd_sync2/RXD: {d['sync2_follows_rxd']}")
+        print(f"strobes HW       : tx_wr={d['n_tx_wr']} rx_rd={d['n_rx_rd']} rx_valid={d['n_rx_valid']} "
+              f"rx_active={d['n_rx_active']} tx_busy={d['n_tx_busy']}")
+        if args.json:
+            with open(args.json, "w") as f:
+                json.dump(result, f, indent=2, default=str)
+        ok = bool(d["rx"]) and all(f["ok"] for f in d["rx"])
+        sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

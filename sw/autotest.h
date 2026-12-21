@@ -22,6 +22,7 @@ void autotest_cam(void);
 /* Acquisition analyseur logique (1024 échantillons 16 voies) + dump UART
  * au format DUMP : "DUMP LA <count8> <size8>" + hex + "DUMP END SUM=...".
  * En mode LA_VGA_MODE (la_config.v) : bit0=clk bit1=HS bit2=blank bit3..5=R/G/B bit6=VS. */
-void autotest_la_dump(void);
+void autotest_la_dump(void);       /* acquisition libre (LA_TRIG=31) */
+void autotest_la_dump_trig(void);   /* trigger compilé (LA_TRIG_BIT de la_config.v) — ex: mode UART */
 
 #endif /* AUTOTEST_H */
