@@ -1145,7 +1145,7 @@ autotest_i2c_done:
     # CTRL = start | single_shot (0x11) : une trame par trigger, le CPU lit
     # le buffer entre deux captures (la caméra a priorité SDRAM pendant la capture)
     li   t0, CAM_ENG_CTRL
-    li   t1, 0x11
+    li   t1, 0x10             # desarmé : pas de transfert caméra pendant le test motif
     sw   t1, 0(t0)
 
     # Attendre que la caméra produise des trames (init OV5640 ~10ms après reset)
@@ -1193,28 +1193,61 @@ autotest_loop:
     j    autotest_done         # les deux relâchés → fin
 autotest_stay:
 
-    # ---- TEST : plus de transfert caméra→SDRAM. BUF0 pré-rempli une fois avec un
-    # motif connu (bandes verticales), la copie SDRAM→SRAM reste active. ----
+    # ---- TEST : plus de transfert caméra→SDRAM. BUF0 pré-rempli avec un motif
+    # connu : bandes verticales blanc/rouge (64 px) + bandes horizontales bleues
+    # de largeurs variables (lignes 80-92, 200-230, 400-444). ----
     li   s5, SDRAM_BASE
     li   t0, SDRAM_BASE
-    li   t1, CAMW*CAMH/2       # nombre de mots 32 bits du buffer (2 px/mot)
-autotest_fill:
-    beqz t1, autotest_filled
-    # motif : bandes verticales de 64 px — blanc si (col/64) pair, rouge sinon
-    srli t3, t0, 7            # t3 = index mot / 64  (64 mots = 128 px... col en mots)
-    andi t3, t3, 1
-    beqz t3, fill_white
+    li   t1, 0                 # row (ligne 0..479)
+autotest_fill_row:
+    li   t2, CAMH              # 480 lignes
+    bge  t1, t2, autotest_filled
+    li   t3, 0                 # index mot dans la ligne (0..319)
+autotest_fill_col:
+    li   t2, CAMW/2            # 320 mots par ligne
+    bge  t3, t2, autotest_fill_row_next
+    # ---- bande horizontale bleue ? (largeurs 13, 31, 45) ----
+    li   t5, 0
+    li   t6, 80
+    blt  t1, t6, fill_chk2
+    li   t6, 93
+    bge  t1, t6, fill_chk2
+    li   t5, 1
+fill_chk2:
+    li   t6, 200
+    blt  t1, t6, fill_chk3
+    li   t6, 231
+    bge  t1, t6, fill_chk3
+    li   t5, 1
+fill_chk3:
+    li   t6, 400
+    blt  t1, t6, fill_chk_bd
+    li   t6, 445
+    bge  t1, t6, fill_chk_bd
+    li   t5, 1
+fill_chk_bd:
+    bnez t5, fill_blue
+    # ---- bande verticale : blanc/rouge tous les 32 mots (64 px) ----
+    srli t4, t3, 5
+    andi t4, t4, 1
+    beqz t4, fill_white
     li   t4, 0xF800            # rouge
+    j    fill_go
+fill_blue:
+    li   t4, 0x001F            # bleu
     j    fill_go
 fill_white:
     li   t4, 0xFFFF            # blanc
 fill_go:
     slli t4, t4, 16
-    or   t3, t4, t4            # mot 32 bits = 2 pixels identiques
-    sw   t3, 0(t0)
+    or   t4, t4, t4            # mot 32 bits = 2 pixels identiques
+    sw   t4, 0(t0)
     addi t0, t0, 4
-    addi t1, t1, -1
-    j    autotest_fill
+    addi t3, t3, 1
+    j    autotest_fill_col
+autotest_fill_row_next:
+    addi t1, t1, 1
+    j    autotest_fill_row
 autotest_filled:
     li   s5, SDRAM_BASE       # buffer "caméra" = BUF0 pré-rempli
     j    autotest_count_pixels
