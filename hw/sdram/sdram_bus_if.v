@@ -111,10 +111,11 @@ module sdram_bus_if (
             stuck_cnt <= 0;
         end else begin
             req_prev_50 <= m_req;
-            // Emission niveau (et non plus front seul) : si un ack a été perdu
-            // et req_active_50 retombe à 0 alors que la requête est toujours
-            // présente, on réémet le toggle → auto-réparation, plus de blocage.
-            if (m_req && !req_active_50) begin
+            // Emission sur front montant de m_req uniquement : en fonctionnement
+            // normal l'arbitre n'émet qu'une requête à la fois (il attend ready),
+            // donc aucune requête fantôme n'est générée (un fantôme pourrait être
+            // acquitté à la place de la requête suivante avec une donnée périmée).
+            if (m_req && !req_prev_50 && !req_active_50) begin
                 req_toggle_50 <= ~req_toggle_50;
                 req_active_50 <= 1;
                 stuck_cnt <= 0;
@@ -127,8 +128,9 @@ module sdram_bus_if (
                 stuck_cnt <= 0;
             end else if (req_active_50) begin
                 stuck_cnt <= stuck_cnt + 1;
-                if (stuck_cnt > 1000) begin
-                    // watchdog : la requête n'a jamais été ackée → on re-émet le toggle
+                if (stuck_cnt > 20000) begin
+                    // watchdog (400 µs) : sécurité anti-blocage uniquement —
+                    // ne se déclenche pas en fonctionnement normal.
                     req_toggle_50 <= ~req_toggle_50;
                     stuck_cnt <= 0;
                 end
