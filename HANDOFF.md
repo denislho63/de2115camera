@@ -265,4 +265,25 @@ App démo : `sw/cam_demo.c` — capture buffer 1→2 en alternance, compte bruit
 
 ---
 
-*Dernière mise à jour : 2026-12-20 — Analyseur logique 16 voies validé par l'utilisateur (commit "Logic Analyser validated by user"), doc dédiée `docs/LOGIC_ANALYZER.md`. Prochaine étape : debug capture caméra D5M (MT9P006) avec l'analyseur avec LA_TESTMODE commenté (trigger sur FVAL).*
+*Dernière mise à jour : 2026-12-20 — Analyseur logique 16 voies validé par l'utilisateur (commit "Logic Analyser validated by user"), doc dédiée `docs/LOGIC_ANALYZER.md`.*
+
+---
+
+## Point d'avancement — debug pipeline caméra (2026-12-20, commit ca2f39d)
+
+### Acquis et validés
+- **Handshake SDRAM incassable** : contrôleur avec file d'attente (`*_pend`, `addr_lat` stable pendant l'accès), `sdram_bus_if` émet le toggle sur front montant uniquement + watchdog 400 µs. Plus de blocage CPU.
+- **Contrôleur SDRAM row-hit** : PRECHARGE seulement au changement de ligne, ACTIVATE seulement si ligne fermée, plus d'auto-precharge. FIFO caméra 2048. Refresh 7 µs (tREFI).
+- **Pont CPU→SRAM** : GAP de 3 cycles (60 ns > période 25 MHz) entre mots bas/haut — plus de perte du front.
+- **Échantillonnage D5M sur front MONTANT de PIXLCLK** (comme la démo Terasic de référence) — les données capteur varient enfin avec la scène (voies LA A-C sensibles à la mire).
+- **Résolution 640×480 1:1** (le capteur est configuré `VGA_640x480p60` dans `I2C_CCD_Config.v` ; supposer 1280×960 produisait un motif répété 5×). Copie SDRAM→SRAM = memcpy 32 bits. `F=4B000` (trame pleine), `C=` varie de ~0 à 4B00 selon mire.
+- **Chemin SRAM→VGA validé** : motif de test (bandes verticales blanc/rouge 64 px + bandes horizontales bleues + diagonales vertes) écrit **directement en SRAM** → image correcte et stable.
+
+### En cours / problème restant
+- Avec le **vrai transfert caméra** (données lues en SDRAM pendant la copie), l'image réagit à la mire mais reste instable (bandes qui bougent d'un rafraîchissement à l'autre) → suspect : **lecture SDRAM** (row-hit / handshake) encore imparfaite, ou course résiduelle. Le test motif direct-SRAM étant stable, le pont SRAM/VGA est hors de cause.
+- Auto-test caméra : KEY[1] au boot. En ce moment le test pré-remplit BUF0 avec le motif connu (pas de transfert caméra) pour isoler le problème.
+
+### Prochaines étapes
+1. Rétablir la vraie copie SDRAM→SRAM et stabiliser la lecture SDRAM (vérifier le row-hit au changement de ligne, ou revenir à auto-precharge si besoin).
+2. Valider l'image caméra live (mire blanche/noire/objet) en KEY[1].
+3. Remettre à jour docs (HARDWARE/SOFTWARE/HAL/LOGIC_ANALYZER) et pousser "Camera pipeline validated".
