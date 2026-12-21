@@ -19,4 +19,9 @@ void autotest_run_ex(int wait_key);
  * textes -> bloc 3, affichage 2+3, dumps UART de chaque image. */
 void autotest_cam(void);
 
+/* Acquisition analyseur logique (1024 échantillons 16 voies) + dump UART
+ * au format DUMP : "DUMP LA <count8> <size8>" + hex + "DUMP END SUM=...".
+ * En mode LA_VGA_MODE (la_config.v) : bit0=clk bit1=HS bit2=blank bit3..5=R/G/B bit6=VS. */
+void autotest_la_dump(void);
+
 #endif /* AUTOTEST_H */

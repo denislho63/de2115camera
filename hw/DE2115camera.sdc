@@ -51,6 +51,12 @@ derive_clock_uncertainty
 #**************************************************************
 # Set False Path
 #**************************************************************
+# CDC VGA (pll clk[3], 25 MHz) -> analyseur logique (clk_sys 50 MHz) :
+# les signaux VGA passent par le synchroniseur 2 bascules vga_s1/vga_s2 de
+# la_config.v — couper l'analyse timing entre ces domaines (hold négatif
+# sinon, car les 2 horloges sont issues de la même PLL avec skew nul).
+set_false_path -from [get_clocks {u_pll|altpll_component|auto_generated|pll1|clk[*]}] \
+               -to [get_cells {soc_core:u_soc|la_signals:u_la_sig|vga_s1* soc_core:u_soc|la_signals:u_la_sig|vga_s2*}]
 
 
 

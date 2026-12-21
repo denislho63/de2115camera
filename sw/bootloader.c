@@ -723,6 +723,8 @@ void boot_main(void) {
                 autotest_run_ex(0);            /* autotest complet, retour sans KEY[0] */
             } else if (c == 'C') {
                 autotest_cam();                /* séquence caméra seule */
+            } else if (c == 'L') {
+                autotest_la_dump();            /* dump analyseur logique sur UART */
             } else if (c == 0 && first) {
                 break;                         /* timeout 2 s -> flash */
             }

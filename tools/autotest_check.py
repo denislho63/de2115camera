@@ -118,7 +118,10 @@ def run_autotest(port=None, simulate=None, prog=False, sof=None, cable="USB-Blas
     else:
         if not port:
             raise ValueError("port requis (ou simulate=)")
-        ser = serial.Serial(port, BAUD, timeout=1)
+        # RS-232 3 fils : RX/TX seuls — pas de DTR/RTS/CTS/DSR, pas de XON/XOFF
+        ser = serial.Serial(port, BAUD, timeout=1, rtscts=False, dsrdtr=False, xonxoff=False)
+        ser.rts = False
+        ser.dtr = False
         if verbose:
             print(f"[uart] {port} @ {BAUD} bauds — attente du prompt PROG? ...")
 

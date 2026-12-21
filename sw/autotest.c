@@ -855,3 +855,44 @@ void autotest_run(void) {
 void autotest_cam(void) {
     at_camera_demo();
 }
+
+/* ============================================================================
+ *  Dump de l'analyseur logique sur l'UART (commande 'L' au prompt PROG?)
+ *  Protocole : "DUMP LA <count-hex8> <size-hex8>\n" + lignes hex (16 o/ligne,
+ *  échantillons 16 bits en little endian) + "DUMP END SUM=<hex8>\n"
+ * ==========================================================================*/
+void autotest_la_dump(void) {
+    LA_TRIG = 31u;                    /* acquisition libre */
+    LA_CTRL = 1u;
+    for (volatile uint32_t i = 8000000u; i; i--)
+        if (LA_STAT & 4u) break;
+    uint32_t count = LA_COUNT;
+    if (!(LA_STAT & 4u)) count = 0;
+
+    at_uart_puts("AT LA DONE COUNT=");
+    at_uart_hex8(count);
+    at_uart_puts("\n");
+
+    /* dump des échantillons : 4 chiffres hex par échantillon (16 bits),
+     * 8 échantillons/ligne = 32 car. = 16 octets/ligne comme les autres DUMP */
+    at_uart_puts("DUMP LA ");
+    at_uart_hex8(count);
+    at_uart_putc(' ');
+    at_uart_hex8(LA_DEPTH * 2u);
+    at_uart_putc('\n');
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < LA_DEPTH; i++) {
+        LA_IDX = i;
+        uint32_t s = LA_DATA & 0xFFFFu;
+        sum += (uint8_t)(s & 0xFFu) + (uint8_t)(s >> 8);
+        for (int k = 3; k >= 0; k--) {
+            uint32_t d = (s >> (k * 4)) & 0xFu;
+            at_uart_putc((uint8_t)(d < 10 ? '0' + d : 'A' + d - 10));
+        }
+        if ((i & 7u) == 7u) at_uart_putc('\n');
+    }
+    if ((LA_DEPTH & 7u) != 0u) at_uart_putc('\n');
+    at_uart_puts("DUMP END SUM=");
+    at_uart_hex8(sum);
+    at_uart_puts("\n");
+}

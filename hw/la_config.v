@@ -13,7 +13,13 @@
 // Mode test : DÉCOMMENTER `define LA_TESTMODE ci-dessous = signaux générés en interne
 //             (compteur + toggles + walking-one) ; commenté = vrais signaux D5M/caméra.
 //`define LA_TESTMODE
-`ifdef LA_TESTMODE
+// Mode VGA : `define LA_VGA_MODE active = sonde les signaux VGA
+//             (bit0=clk bit1=HS bit2=blank_n bit3..5=R/G/B[0] bit6=VS) — debug affichage.
+`define LA_VGA_MODE
+`ifdef LA_VGA_MODE
+`define LA_SAMPLE_DIV 2       // 25 MHz = 1 échantillon/pixel, fenêtre 1024 px > 1 ligne (800 px)
+`define LA_TRIG_BIT   6       // front montant de VGA_VS (bit 6) = fin de vsync
+`elsif LA_TESTMODE
 `define LA_TRIG_BIT   31      // acquisition libre en mode test
 `else
 `define LA_TRIG_BIT   2       // trigger sur front montant de D5M_LVAL (bit 2)
@@ -34,9 +40,29 @@ module la_signals (
     input  wire        cam_sdram_req,
     input  wire        key1,
     input  wire [4:0]  ccd_dbg,   // {line_start, x_cnt[15], y_cnt[0], in_frame, pixel_valid}
+    // signaux VGA (mode LA_VGA_MODE)
+    input  wire        vga_clk,
+    input  wire        vga_hs,
+    input  wire        vga_vs,
+    input  wire        vga_blank_n,
+    input  wire [7:0]  vga_r,
+    input  wire [7:0]  vga_g,
+    input  wire [7:0]  vga_b,
     output wire [15:0] la_bus
 );
-`ifdef LA_TESTMODE
+`ifdef LA_VGA_MODE
+    // ---- Signaux VGA (domaine vga_clk 25 MHz) synchronisés sur clk_sys (50 MHz) ----
+    // bit0 = vga_clk   bit1 = vga_hs   bit2 = vga_blank_n
+    // bit3 = vga_r[0]   bit4 = vga_g[0]  bit5 = vga_b[0]
+    // bit6 = vga_vs  <- LA_TRIG_BIT=6 : front montant de VS (fin de vsync, actif bas)
+    wire [6:0] vga_vec = {vga_vs, vga_b[0], vga_g[0], vga_r[0], vga_blank_n, vga_hs, vga_clk};
+    reg [6:0] vga_s1, vga_s2;
+    always @(posedge clk_sys) begin
+        vga_s1 <= vga_vec;   // double bascule : CDC vga_clk -> clk_sys
+        vga_s2 <= vga_s1;
+    end
+    assign la_bus = {9'b0, vga_s2};
+`elsif LA_TESTMODE
     // ---- Générateur de signaux de test (clk_sys = 50 MHz) ----
     // prescaler 16 bits ; cnt8 = prescaler[15:8] (incrément tous les 256 clk)
     // bit8 = prescaler[10], bit9 = prescaler[8], bit10 = prescaler[6],

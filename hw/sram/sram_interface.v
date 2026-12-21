@@ -71,10 +71,13 @@ module sram_interface (
     // sys_active : 1 pendant un accès sys (bloque le VGA)
     reg sys_active;
     reg [1:0] sys_st;
+    reg sys_tail;   // 1 pendant le 1er cycle VGA après un accès sys :
+                    // la donnée capturée à ce cycle n'est pas encore valide
+                    // (CE_N vient de repasser à 0) -> vga_data_valid reste à 0.
 
     always @(posedge clk_vga or negedge rstn) begin
         if (!rstn) begin
-            sys_active <= 0; sys_st <= 0;
+            sys_active <= 0; sys_st <= 0; sys_tail <= 0;
             vga_data <= 0; vga_data_valid <= 0;
             ack_vga <= 0; rdata_vga <= 0;
             SRAM_CE_N <= 1; SRAM_OE_N <= 1; SRAM_WE_N <= 1;
@@ -97,15 +100,21 @@ module sram_interface (
                     dq_oe <= 0;
                     // capture : fb_data(t+1) = mem[vga_addr(t)]
                     vga_data <= SRAM_DQ;
-                    vga_data_valid <= 1;
+                    vga_data_valid <= !sys_tail;   // 1er cycle après sys : pas encore valide
+                    sys_tail <= 1'b0;
                 end
                 // requête sys en attente ?
                 if (req_pulse_vga) begin
                     sys_active <= 1;
                     sys_st <= 0;
+                    // annule le mot en vol côté VGA : le contrôleur verra
+                    // fb_valid=0 et réémettra la même adresse après l'accès sys
+                    vga_data_valid <= 0;
                 end
             end else begin
                 // ---- Mode SYS : 2 cycles sur clk_vga ----
+                // pendant tout l'accès sys, le port VGA est invalide
+                vga_data_valid <= 0;
                 case (sys_st)
                     0: begin
                         SRAM_CE_N <= 0;
@@ -122,7 +131,7 @@ module sram_interface (
                         ack_vga <= 1;
                         sys_active <= 0;
                         sys_st <= 0;
-                        vga_data_valid <= 0;
+                        sys_tail <= 1;   // 1 cycle de garde avant de revalider le VGA
                     end
                 endcase
             end

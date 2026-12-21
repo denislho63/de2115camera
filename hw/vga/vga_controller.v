@@ -76,6 +76,7 @@ module vga_controller (
     reg [15:0] wbuf [0:7];
     reg [2:0]  head, tail;
     reg [3:0]  mcount;          // mots disponibles (0..8)
+    reg [1:0]  pend;             // délai de flush du buffer après resync
     reg        emitted;         // une adresse a été émise au cycle précédent
     reg        half;            // octet courant dans le mot head (0=bas, 1=haut)
     reg [1:0]  pig;             // pixel courant dans le groupe de 4 (0..3)
@@ -90,7 +91,7 @@ module vga_controller (
     wire prech   = (rd_x == 10'd0) && (rd_y == next_v);   // précharge début de ligne en blanking
     wire emit_ok = !vlock && (mcount < 4'd8) && (vis || prech);
 
-    reg do_push, do_pop;
+    reg do_push; reg [1:0] do_pop;
     reg [7:0] pix_img, pix_ov;
     integer i;
 
@@ -100,12 +101,12 @@ module vga_controller (
             vga_hs <= 1; vga_vs <= 1;
             fb_addr <= 0; emitted <= 0;
             phase <= 0; rd_x <= 0; rd_y <= 0;
-            head <= 0; tail <= 0; mcount <= 0; half <= 0; pig <= 0;
+            head <= 0; tail <= 0; mcount <= 0; half <= 0; pig <= 0; pend <= 0;
             vga_r <= 0; vga_g <= 0; vga_b <= 0;
             for (i = 0; i < 8; i = i + 1) wbuf[i] <= 16'h0;
         end else begin
             i = 0;   // i n'est utilisé que dans le reset (évite le latch warning)
-            do_push = 1'b0; do_pop = 1'b0;
+            do_push = 1'b0; do_pop = 2'd0;
 
             // ---- compteurs + syncs ----
             if (h_cnt < H_TOTAL-1) h_cnt <= h_cnt + 10'd1;
@@ -117,6 +118,19 @@ module vga_controller (
             vga_hs <= !(h_cnt >= H_VISIBLE+H_FRONT && h_cnt < H_VISIBLE+H_FRONT+H_SYNC);
             vga_vs <= !(v_cnt >= V_VISIBLE+V_FRONT && v_cnt < V_VISIBLE+V_FRONT+V_SYNC);
 
+            // ---- resync en DÉBUT de blanking (h_cnt == H_VISIBLE) ----
+            // Le séquenceur de lecture est réaligné sur la ligne suivante
+            // (rd = (0, next_v)). Le buffer n'est vidé que 3 cycles plus tard
+            // (pend) : les mots en vol dans le pipeline (2 cycles de latence
+            // fb_addr -> fb_data) sont alors poussés puis jetés par le flush,
+            // donc aucun mot parasite n'apparaît en début de ligne, et aucune
+            // dérive accumulée pendant les accès sys ne persiste. Le precharge
+            // (prech) dispose ensuite de tout le blanking pour lire le premier
+            // groupe de la ligne suivante.
+            if (h_cnt == H_VISIBLE) begin
+                rd_x <= 10'd0; rd_y <= next_v; phase <= 2'd0; emitted <= 1'b0;
+                pend <= 2'd3;
+            end else begin
             // ---- réception du mot émis au cycle précédent (latence 1) ----
             if (emitted) begin
                 emitted <= 1'b0;
@@ -127,7 +141,11 @@ module vga_controller (
                     // avance le séquenceur
                     if (phase == n_mots - 3'd1) begin
                         phase <= 2'd0;
-                        if (rd_x <= 10'd636) rd_x <= rd_x + 10'd4;
+                        // 160 groupes de 4 px (rd_x = 0,4,...,636) = 640 px/ligne :
+                        // au-delà (rd_x == 636 atteint) on wrappe directement,
+                        // sinon rd_x=640 relirait les 4 premiers pixels de la ligne
+                        // suivante (dérive de 4 px/ligne = défilement vertical).
+                        if (rd_x < 10'd636) rd_x <= rd_x + 10'd4;
                         else begin
                             rd_x <= 10'd0;
                             rd_y <= (rd_y == V_VISIBLE-1) ? 10'd0 : rd_y + 10'd1;
@@ -172,10 +190,13 @@ module vga_controller (
                     vga_g <= {pix_img[4:2], pix_img[4:2], pix_img[4:3]};
                     vga_b <= {pix_img[1:0], pix_img[1:0], pix_img[1:0], pix_img[1:0]};
                 end
-                // avance consommation : 2 pixels par mot
-                if (pig[0]) begin
-                    head <= (head == 3'd7) ? 3'd0 : head + 3'd1;
-                    do_pop = 1'b1;
+                // avance consommation : 2 mots (4 pixels) consommés par groupe
+                // -> head += 2 une seule fois en fin de groupe (pig==3).
+                // (avant : head avançait à pig=1, donc pig=2,3 indexaient
+                //  head+2 -> chaque mot affiché 2 fois, un mot sur deux sauté)
+                if (pig == 2'd3) begin
+                    head   <= head + 2'd2;   // wrap mod 8 automatique (3 bits)
+                    do_pop = 2'd2;
                 end
                 pig  <= pig + 2'd1;   // wrap 3 -> 0
                 half <= ~half;
@@ -184,7 +205,19 @@ module vga_controller (
             end
 
             // ---- bilan mcount ----
-            mcount <= mcount + (do_push ? 4'd1 : 4'd0) - (do_pop ? 4'd1 : 4'd0);
+            mcount <= mcount + (do_push ? 4'd1 : 4'd0) - {2'b00, do_pop};
+            // ---- flush différé du buffer après resync (laisse passer les
+            // mots en vol du pipeline, puis les jette) ----
+            if (pend != 2'd0) begin
+                pend <= pend - 2'd1;
+                if (pend == 2'd1) begin
+                    head   <= tail + {2'b00, do_push};  // jette aussi le mot pushé ce cycle
+                    mcount <= 4'd0;
+                    pig    <= 2'd0;
+                    half   <= 1'b0;
+                end
+            end
+            end // h_cnt != H_VISIBLE
         end
     end
 

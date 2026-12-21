@@ -555,6 +555,8 @@ module soc_core (
         .cam_frame_start(cam_frame_start), .cam_frame_end(cam_frame_end),
         .cam_fb_valid(cam_fb_valid), .cam_sdram_req(cam_sdram_req),
         .key1(KEY[1]), .ccd_dbg(ccd_dbg),
+        .vga_clk(vga_clk), .vga_hs(VGA_HS), .vga_vs(VGA_VS),
+        .vga_blank_n(VGA_BLANK_N), .vga_r(VGA_R), .vga_g(VGA_G), .vga_b(VGA_B),
         .la_bus(la_bus)
     );
     logic_analyzer #(.DEPTH(1024), .SAMPLE_DIV(`LA_SAMPLE_DIV), .DEFAULT_TRIG(`LA_TRIG_BIT)) u_la (
