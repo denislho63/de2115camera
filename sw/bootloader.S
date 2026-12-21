@@ -1287,7 +1287,8 @@ autotest_disp:
     # Capteur 640x480 (2 pixels RGB565 par mot 32 bits) = VGA 640x480 (1 px/mot 16 bits)
     # → un mot caméra 32 bits = exactement un mot SRAM 32 bits (2 pixels VGA) : memcpy direct.
     # On saute les 72 premières lignes (zone texte 9 lignes x 8 px) des deux côtés.
-    mv   t0, s5
+    # Source fixée sur BUF0 pour le debug (s5 = dernier buffer écrit sinon).
+    li   t0, SDRAM_BASE
     li   t1, 72
     li   t2, CAMW
     mul  t1, t1, t2
@@ -1423,6 +1424,18 @@ autotest_show:
     li   a0, 10
     li   a1, 'e'              # mot SRAM destination +0x400
     li   t0, 0x50016C00
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 11
+    li   a1, 'f'              # mot SDRAM source de la copie (BUF0 + 0x16800)
+    li   t0, 0x10016800
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 12
+    li   a1, 'g'              # mot SDRAM source +0x400
+    li   t0, 0x10016C00
     lw   a2, 0(t0)
     li   a3, 12
     call vga_tag_hex8c
