@@ -1192,6 +1192,11 @@ autotest_fill_row:
 autotest_fill_col:
     li   t2, CAMW/2            # 320 mots par ligne
     bge  t3, t2, autotest_fill_row_next
+    # diagonales vertes : (ligne + col_mot) mod 64 < 6
+    add  t4, t1, t3
+    andi t4, t4, 63
+    li   t6, 6
+    blt  t4, t6, fill_green
     li   t5, 0                 # flag bleu
     li   t6, 80
     blt  t1, t6, fill_chk2
@@ -1219,6 +1224,9 @@ fill_chk_bd:
     j    fill_go
 fill_blue:
     li   t4, 0x001F            # bleu
+    j    fill_go
+fill_green:
+    li   t4, 0x07E0            # vert
     j    fill_go
 fill_white:
     li   t4, 0xFFFF            # blanc
@@ -1330,7 +1338,56 @@ autotest_copy_y:
     li   t2, 320              # 320 mots 32 bits par ligne (640 pixels)
 autotest_copy_x:
     beqz t2, autotest_copy_y_next
-    lw   t3, 0(t0)
+    # TEST : motif direct en SRAM (pas de lecture SDRAM) — meme géométrie que le remplissage BUF0
+    # t5 = ligne restante (408..1), t2 = mots restants dans la ligne (320..1)
+    # ligne image = 408 - t5 + 72 ; col mot = 320 - t2
+    li   t3, 408
+    sub  t3, t3, t5           # ligne courante 0..407
+    addi t3, t3, 72           # ligne camera équivalente 72..479
+    li   t4, 320
+    sub  t4, t4, t2           # index mot dans la ligne 0..319
+    # diagonales vertes : (ligne + col_mot) mod 64 < 6
+    add  a4, t3, t4
+    andi a4, a4, 63
+    li   t6, 6
+    blt  a4, t6, fgreen
+    li   t6, 0                # bleu ?
+    # bandes bleues : lignes 80-92, 200-230, 400-444
+    li   a4, 80
+    blt  t3, a4, fb2
+    li   a4, 93
+    bge  t3, a4, fb2
+    li   t6, 1
+fb2:
+    li   a4, 200
+    blt  t3, a4, fb3
+    li   a4, 231
+    bge  t3, a4, fb3
+    li   t6, 1
+fb3:
+    li   a4, 400
+    blt  t3, a4, fbd
+    li   a4, 445
+    bge  t3, a4, fbd
+    li   t6, 1
+fbd:
+    bnez t6, fblue
+    srli a4, t4, 5
+    andi a4, a4, 1
+    beqz a4, fwhite
+    li   a4, 0xF800
+    j    fgo
+fblue:
+    li   a4, 0x001F
+    j    fgo
+fgreen:
+    li   a4, 0x07E0            # vert
+    j    fgo
+fwhite:
+    li   a4, 0xFFFF
+fgo:
+    slli a4, a4, 16
+    or   t3, a4, a4
     sw   t3, 0(t1)
     addi t0, t0, 4
     addi t1, t1, 4
