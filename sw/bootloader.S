@@ -1180,34 +1180,19 @@ autotest_i2c_done:
     li   t0, HEX_BASE
     sw   t1, 0(t0)
 
-autotest_loop:
-    # ---- Vérifier sortie auto-test : SW[2]=0 ET KEY[1] relâchée ----
-    li   t0, 0x20000010        # REG_SW
-    lw   t1, 0(t0)
-    andi t1, t1, 4             # bit2 = SW[2]
-    bnez t1, autotest_stay     # SW[2]=1 → rester
-    li   t0, 0x2000000C        # REG_KEY
-    lw   t1, 0(t0)
-    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
-    beqz t1, autotest_stay     # KEY[1] enfoncée → rester
-    j    autotest_done         # les deux relâchés → fin
-autotest_stay:
-
-    # ---- TEST : plus de transfert caméra→SDRAM. BUF0 pré-rempli avec un motif
-    # connu : bandes verticales blanc/rouge (64 px) + bandes horizontales bleues
-    # de largeurs variables (lignes 80-92, 200-230, 400-444). ----
-    li   s5, SDRAM_BASE
+    # ---- TEST : pré-remplissage de BUF0 UNE SEULE FOIS avec un motif connu ----
+    # bandes verticales blanc/rouge (64 px) + bandes horizontales bleues
+    # de largeurs variables (lignes 80-92, 200-230, 400-444).
     li   t0, SDRAM_BASE
-    li   t1, 0                 # row (ligne 0..479)
+    li   t1, 0                 # row
 autotest_fill_row:
     li   t2, CAMH              # 480 lignes
-    bge  t1, t2, autotest_filled
-    li   t3, 0                 # index mot dans la ligne (0..319)
+    bge  t1, t2, autotest_loop
+    li   t3, 0                 # index mot dans la ligne
 autotest_fill_col:
     li   t2, CAMW/2            # 320 mots par ligne
     bge  t3, t2, autotest_fill_row_next
-    # ---- bande horizontale bleue ? (largeurs 13, 31, 45) ----
-    li   t5, 0
+    li   t5, 0                 # flag bleu
     li   t6, 80
     blt  t1, t6, fill_chk2
     li   t6, 93
@@ -1227,7 +1212,6 @@ fill_chk3:
     li   t5, 1
 fill_chk_bd:
     bnez t5, fill_blue
-    # ---- bande verticale : blanc/rouge tous les 32 mots (64 px) ----
     srli t4, t3, 5
     andi t4, t4, 1
     beqz t4, fill_white
@@ -1240,7 +1224,7 @@ fill_white:
     li   t4, 0xFFFF            # blanc
 fill_go:
     slli t4, t4, 16
-    or   t4, t4, t4            # mot 32 bits = 2 pixels identiques
+    or   t4, t4, t4
     sw   t4, 0(t0)
     addi t0, t0, 4
     addi t3, t3, 1
@@ -1248,7 +1232,22 @@ fill_go:
 autotest_fill_row_next:
     addi t1, t1, 1
     j    autotest_fill_row
-autotest_filled:
+
+autotest_loop:
+    # ---- Vérifier sortie auto-test : SW[2]=0 ET KEY[1] relâchée ----
+    li   t0, 0x20000010        # REG_SW
+    lw   t1, 0(t0)
+    andi t1, t1, 4             # bit2 = SW[2]
+    bnez t1, autotest_stay     # SW[2]=1 → rester
+    li   t0, 0x2000000C        # REG_KEY
+    lw   t1, 0(t0)
+    andi t1, t1, 2             # bit1 = KEY[1] (actif bas)
+    beqz t1, autotest_stay     # KEY[1] enfoncée → rester
+    j    autotest_done         # les deux relâchés → fin
+autotest_stay:
+
+    # ---- TEST : BUF0 pré-rempli UNE SEULE FOIS avant la boucle (voir autotest_fill_once).
+    # La boucle ne fait plus que compter + copier SDRAM→SRAM. ----
     li   s5, SDRAM_BASE       # buffer "caméra" = BUF0 pré-rempli
     j    autotest_count_pixels
 
