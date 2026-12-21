@@ -1306,7 +1306,7 @@ autotest_copy_y:
     li   t2, 320              # 320 mots 32 bits par ligne (640 pixels)
 autotest_copy_x:
     beqz t2, autotest_copy_y_next
-    lw   t3, 0(t0)
+    li   t3, 0xFFFF            # TEST : blanc pur partout (pas de lecture SDRAM)
     sw   t3, 0(t1)
     addi t0, t0, 4
     addi t1, t1, 4
