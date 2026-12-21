@@ -499,6 +499,7 @@ module soc_core (
         .clk_sys(clk_cpu),
         .d5m_pixclk(D5M_PIXLCLK), .d5m_lval(D5M_LVAL), .d5m_fval(D5M_FVAL),
         .d5m_strobe(D5M_STROBE), .d5m_sclk(D5M_SCLK), .d5m_sdata(D5M_SDATA),
+        .d5m_d(D5M_D),
         .cam_frame_start(cam_frame_start), .cam_frame_end(cam_frame_end),
         .cam_fb_valid(cam_fb_valid), .cam_sdram_req(cam_sdram_req),
         .key1(KEY[1]), .ccd_dbg(ccd_dbg),

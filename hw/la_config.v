@@ -27,6 +27,7 @@ module la_signals (
     input  wire        d5m_strobe,
     input  wire        d5m_sclk,
     input  wire        d5m_sdata,
+    input  wire [11:0] d5m_d,     // données pixel brutes (debug)
     input  wire        cam_frame_start,
     input  wire        cam_frame_end,
     input  wire        cam_fb_valid,
@@ -57,20 +58,11 @@ module la_signals (
     };
 `else
     assign la_bus = {
-        ccd_dbg[4],     // bit 15 : line_start (pulse)
-        ccd_dbg[3],     // bit 14 : x_cnt[15]
-        ccd_dbg[2],     // bit 13 : y_cnt[0]
-        ccd_dbg[1],     // bit 12 : in_frame
-        key1,           // bit 11
-        d5m_sdata,      // bit 10
-        d5m_sclk,       // bit  9
-        cam_sdram_req,  // bit  8
-        cam_fb_valid,   // bit  7
-        cam_frame_end,  // bit  6
-        cam_frame_start,// bit  5
-        d5m_strobe,     // bit  4
-        d5m_fval,       // bit  3  <- trigger par défaut
-        d5m_lval,       // bit  2
+        d5m_d[11:8],    // bits 15..12 : D5M_D[11:8]
+        d5m_d[7:4],     // bits 11..8  : D5M_D[7:4]
+        d5m_d[3:0],     // bits  7..4 : D5M_D[3:0]
+        d5m_fval,       // bit  3
+        d5m_lval,       // bit  2  <- trigger par défaut
         d5m_pixclk,     // bit  1
         ccd_dbg[0]      // bit  0 : pixel_valid
     };
