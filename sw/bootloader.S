@@ -1413,6 +1413,19 @@ autotest_show:
     lw   a2, 0(t0)
     li   a3, 12
     call vga_tag_hex8c
+    # ---- readback SRAM (destination de la copie) : comparaison avec la source ----
+    li   a0, 9
+    li   a1, 'd'              # mot SRAM destination ligne 72, début
+    li   t0, 0x50016800
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
+    li   a0, 10
+    li   a1, 'e'              # mot SRAM destination +0x400
+    li   t0, 0x50016C00
+    lw   a2, 0(t0)
+    li   a3, 12
+    call vga_tag_hex8c
     li   a0, 5
     li   a1, 'r'
     li   t0, CAM_ENG_CTRL
