@@ -1193,39 +1193,31 @@ autotest_loop:
     j    autotest_done         # les deux relâchés → fin
 autotest_stay:
 
-    # ---- Mode continu : attendre un front montant de frame_done (STATUS bit2) ----
-    # Le dernier buffer écrit est relu après le front (buf_idx a basculé dans S_DONE)
-    # ---- Déclencher une capture single-shot : arme+trig (0x13) ----
-    li   t0, CAM_ENG_CTRL
-    li   t1, 0x13             # start|single|sw_trig → arme + déclenche
-    sw   t1, 0(t0)
-
-    # Attendre qu'une NOUVELLE trame soit terminée : frame_cnt = STATUS[31:8]
-    li   a0, 9
-    call hex_show             # HEX=9 : attente frame_cnt
-    li   t0, CAM_ENG_STATUS
-    lw   t4, 0(t0)
-    srli t4, t4, 8            # t4 = frame_cnt courant
-    li   t3, 4000000          # timeout ~1s
-autotest_wait:
-    beqz t3, autotest_count_pixels   # timeout → compter quand même
-    lw   t1, 0(t0)
-    srli t1, t1, 8            # frame_cnt
-    addi t3, t3, -1
-    beq  t1, t4, autotest_wait     # pas de nouvelle trame → attendre
-    # nouvelle trame terminée : relire buf_idx (basculé dans S_DONE)
-    lw   t1, 0(t0)
-    andi t1, t1, 8
-    beqz t1, autotest_b1      # buf_idx=0 → dernier écrit = BUF1
-    li   s5, SDRAM_BASE       # dernier écrit = BUF0
+    # ---- TEST : plus de transfert caméra→SDRAM. BUF0 pré-rempli une fois avec un
+    # motif connu (bandes verticales), la copie SDRAM→SRAM reste active. ----
+    li   s5, SDRAM_BASE
+    li   t0, SDRAM_BASE
+    li   t1, CAMW*CAMH/2       # nombre de mots 32 bits du buffer (2 px/mot)
+autotest_fill:
+    beqz t1, autotest_filled
+    # motif : bandes verticales de 64 px — blanc si (col/64) pair, rouge sinon
+    srli t3, t0, 7            # t3 = index mot / 64  (64 mots = 128 px... col en mots)
+    andi t3, t3, 1
+    beqz t3, fill_white
+    li   t4, 0xF800            # rouge
+    j    fill_go
+fill_white:
+    li   t4, 0xFFFF            # blanc
+fill_go:
+    slli t4, t4, 16
+    or   t3, t4, t4            # mot 32 bits = 2 pixels identiques
+    sw   t3, 0(t0)
+    addi t0, t0, 4
+    addi t1, t1, -1
+    j    autotest_fill
+autotest_filled:
+    li   s5, SDRAM_BASE       # buffer "caméra" = BUF0 pré-rempli
     j    autotest_count_pixels
-autotest_b1:
-    li   t2, CAMW
-    li   t3, CAMH
-    mul  t2, t2, t3
-    slli t2, t2, 1
-    li   t3, SDRAM_BASE
-    add  s5, t2, t3           # s5 = BUF1
 
 autotest_count_pixels:
     # Tags S= et F= affichés TÔT (avant count/copie) pour debug même si blocage ensuite
