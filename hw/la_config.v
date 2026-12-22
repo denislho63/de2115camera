@@ -20,8 +20,8 @@
 //`define LA_VGA_MODE
 `ifdef LA_UART_MODE
 `define LA_SAMPLE_DIV 1       // 50 MHz, fenêtre 20,5 µs ≈ 9,4 bits à 460800 bauds (108 éch/bit)
-`define LA_TRIG_BIT   7       // front montant de rx_active (bit7) = début du bit start RX
-                           // autres : 3=tx_wr (début émission TX), 6=rx_valid (octet reçu), 31=libre
+`define LA_TRIG_BIT   7       // front montant de rx_active (bit7) = début du bit start RX (commande 'U' + octet PC)
+                           // autres : 3=tx_wr (début émission TX, octets test émis par la_demo), 6=rx_valid, 31=libre
 `elsif LA_VGA_MODE
 `define LA_SAMPLE_DIV 2       // 25 MHz = 1 échantillon/pixel, fenêtre 1024 px > 1 ligne (800 px)
 `define LA_TRIG_BIT   6       // front montant de VGA_VS (bit 6) = fin de vsync

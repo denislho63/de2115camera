@@ -436,6 +436,17 @@ Pour sonder l'UART système (460800 8N1, pins **UART_TXD=G9, UART_RXD=G12**, 3.3
 
 **Commande UART `U`** → `autotest_la_dump_trig()` : comme `L` mais sans forcer `LA_TRIG=31` (le trigger compilé `LA_TRIG_BIT` est utilisé). Côté PC : `python tools/de2115.py lau --port COM3 [--byte A]` envoie `U`, attend 0,3 s (armement), envoie l'octet de trigger, puis `decode_uart()` décode les trames 8N1 sur RXD/TXD (échantillonnage au centre des bits), mesure le baud effectif (largeur des fronts), compte les strobes HW et lit `rx_shift` final. Note : à div=1 la fenêtre (9,4 bits) ne contient pas le bit de stop → `stop_ok=None` (pas un KO). Testé hors carte sur trame synthétique : `A`=0x41 décodé OK, baud mesuré 458716.
 
+## 23. Bilan session LA-UART + bug boot intermittent (2026-12-22, carte indispo en fin de session)
+
+**UART système VALIDÉ dans les deux sens sur la carte** (COM3 = adaptateur FTDI USB-RS232, 460800 8N1, rts/dtr=False) :
+- **TX (carte→PC)** : `la_demo` émet `0x55`×3 à chaque appui KEY2 → PC reçoit `UUU` parfaitement ; la voie LA 0 (pin TXD) montre le carré 5 haut/5 bas = trame 0x55 correcte, ~108 éch/bit à 50 MHz (baud OK). Au boot : `BOOT\nSW=........ KEY=........\n` (banner ajouté en tête de `boot_main`), puis `RiscV\n` puis `PROG?`.
+- **RX (PC→carte)** : envoi continu de `A` pendant appui KEY2 → capture LA : voie 1 (pin RXD) = trame 0x41 correcte, voie 2 (`rxd_sync2`) la suit, voie 7 (`rx_active`)=1 pendant la trame, voies 8-15 (`rx_shift`)=0x41. (voie 6 `rx_valid` = impulsion 1 cycle, hors fenêtre 9,4 bits — normal.)
+- **Piège** : avec SW[3]=1 (ou KEY2 maintenue) au boot, `boot_main` entre dans `la_demo` (boucle infinie) et n'atteint JAMAIS le prompt `PROG?` → le lien paraît « mort ». Toujours SW[3]=0 pour le pilotage UART. `PROG?` n'est émis qu'au boot ; après 2 s sans touche, fallback flash (silencieux) puis reboucle.
+
+**Bug ouvert — boot bloqué après le 1er boot suivant un flash** : boot juste après programmation : OK (hex 1→2→3→4, `PROG?`). Boots suivants (KEY0 ou reboucle flash) : bloquent après `B1` (banner + hex_show(1)), dans `vga_clear_screen`, HEX figé à 1, aucun heartbeat. Pistes écartées : registres sans reset (tous les modules ont un reset async), vga_ctrl lock (reset à 0x1), IRQ (masque à 0). Hypothèse retenue : **race CDC dans le pont SRAM** — `clk_cpu = CLOCK_50` et `clk_vga = pll_clk[3]` (25 MHz) sont de phase aléatoire ; le pont relâchait `sys_req` seulement 40 ns entre accès, parfois invisible à l'échantillonneur 25 MHz → accès jamais servi → CPU bloqué. **Fix appliqué (NON vérifié sur carte, carte devenue indispo)** : gaps élargis dans `soc_core.v` — GAP LO→HI = 5 cycles (100 ns), GAP inter-accès (st5) = 3 cycles après DONE (soit 80 ns à req bas). Heartbeat debug ajouté : `REG_HEX = i` tous les 16 mots dans `vga_clear_screen`, marqueurs UART `c`/`C`.
+
+**Pour reprendre au retour de la carte** : flasher, SW tous à 0, sonde `python C:/de2-115/tmp/multi_boot.py` (à recréer : boucle lecture 100 s comptant `PROG?`), appuyer 3× sur KEY0 espacés → si ≥3 `PROG?`, le fix est bon ; sinon lire HEX au blocage (itération exacte du hang) et LEDG (bit7=bus_req, bit5=cpu_sram_req, bits4..2=sram_br_st). Programmation auto : `build_all.cmd PROG=1` (argument, pas variable d'env) fonctionne quand le câble USB-Blaster est détecté.
+
 ## 16. Liens utiles
 
 - PicoRV32 : https://github.com/YosysHQ/picorv32

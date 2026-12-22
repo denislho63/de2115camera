@@ -149,8 +149,13 @@ module soc_core (
     wire        sram_ready;       // pulse fin d'accès 32 bits (vers bus_ready)
     wire        sram_sys_ready;   // sortie brute de sram_interface (ack 16 bits)
     wire [15:0] sram_sys_rdata;   // donnée 16 bits brute de sram_interface
-    reg  [2:0]  sram_br_st;       // 0=IDLE 1=LO 2=GAP 3=HI 4=DONE
-    reg  [1:0]  sram_gap_cnt;     // durée du GAP (relâchement de sys_req)
+    reg  [2:0]  sram_br_st;       // 0=IDLE 1=LO 2=GAP 3=HI 4=DONE 5=GAP2
+    reg  [2:0]  sram_gap_cnt;     // durée des GAP (relâchement de sys_req)
+    // Règle CDC : sys_req doit rester bas >= 2 périodes clk_vga (80 ns = 4 cycles
+    // sys) entre deux accès pour que l'échantillonneur 25 MHz de sram_interface
+    // voie sûrement le front descendant (sinon req_sync ne retombe jamais à 0
+    // et l'accès suivant n'est jamais détecté -> CPU bloqué). clk_cpu (CLOCK_50)
+    // et clk_vga (PLL 25 MHz) sont de phase aléatoire : marge prise large.
     reg  [18:0] sram_br_base;
     reg         sram_br_we;
     reg  [15:0] sram_br_wlo, sram_br_whi;
@@ -369,10 +374,8 @@ module soc_core (
                         sram_br_st  <= 3'd2;   // GAP : relâche sys_req 1 cycle
                     end
                 end
-                3'd2: begin // GAP : relâche sys_req 3 cycles (60 ns > période clk_vga 40 ns)
-                    // pour garantir que sram_interface (échantillonnage 25 MHz) voit
-                    // le front descendant puis le front montant du mot haut.
-                    if (sram_gap_cnt == 2'd2) begin
+                3'd2: begin // GAP LO->HI : sys_req bas 5 cycles (100 ns = 2,5 périodes vga)
+                    if (sram_gap_cnt == 3'd4) begin
                         sram_gap_cnt <= 0;
                         sram_br_st   <= 3'd3;
                     end else sram_gap_cnt <= sram_gap_cnt + 1;
@@ -384,8 +387,15 @@ module soc_core (
                         sram_br_done <= 1;
                     end
                 end
-                3'd4: begin // DONE : impulsion bus_ready d'un cycle, retour IDLE
-                    sram_br_st <= 3'd0;
+                3'd4: begin // DONE : impulsion bus_ready d'un cycle, puis GAP2
+                    sram_gap_cnt <= 0;
+                    sram_br_st   <= 3'd5;
+                end
+                3'd5: begin // GAP2 inter-accès : sys_req bas 3 cycles (+1 de DONE = 80 ns)
+                    if (sram_gap_cnt == 3'd2) begin
+                        sram_gap_cnt <= 0;
+                        sram_br_st   <= 3'd0;
+                    end else sram_gap_cnt <= sram_gap_cnt + 1;
                 end
             endcase
         end

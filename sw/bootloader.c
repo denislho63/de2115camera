@@ -105,6 +105,10 @@ static void uart_putc(uint8_t c) {
 static void uart_puts(const char *s) {
     while (*s) uart_putc((uint8_t)*s++);
 }
+static void uart_puthex8(uint32_t v) {
+    static const char h[] = "0123456789ABCDEF";
+    for (int i = 28; i >= 0; i -= 4) uart_putc((uint8_t)h[(v >> (uint32_t)i) & 0xFu]);
+}
 static uint8_t uart_getc(void) {
     while (!(UART_STAT & 1u)) { }     /* attendre rx_valid */
     return (uint8_t)(UART_DATA & 0xFFu);
@@ -236,8 +240,12 @@ static void vga_clear_screen(uint8_t color) {
     uint32_t w = color;
     w |= w << 8;
     w |= w << 16;                            /* {c,c,c,c} = 4 pixels */
-    for (uint32_t i = 0; i < 76800u; i++)   /* 640*480/4 mots */
+    uart_puts("c");
+    for (uint32_t i = 0; i < 76800u; i++) { /* 640*480/4 mots */
         vga_w4(FBW + i, w);
+        if ((i & 0xFu) == 0xFu) REG_HEX = i;   /* heartbeat 7 segments seul (pas d'UART ici) */
+    }
+    uart_puts("C\n");
 }
 
 static void vga_clear_line(int line, uint8_t color) {
@@ -502,8 +510,9 @@ static void autotest_camera(void) {
  * ==========================================================================*/
 static const uint32_t la_col[4] = { 0x03, 0xE0, 0x1C, 0x00 };  /* bleu, rouge, vert, noir */
 static const char * const la_names[16] = {
-    "0p","1P","2L","3F","4S","5t","6g","7V",
-    "8r","9K","AD","BK","C","D","E","F"
+    /* mode LA_UART_MODE : 0=TXD 1=RXD 2=rxd_sync2 3=tx_wr 4=rx_rd 5=tx_busy 6=rx_valid 7=rx_active 8..15=rx_shift */
+    "Tx","Rx","S2","tW","rR","tB","rV","rA",
+    "r0","r1","r2","r3","r4","r5","r6","r7"
 };
 
 /* numéro de voie 0-F en début/fin de bande, sans toucher au fond (RMW pixel) */
@@ -543,6 +552,11 @@ static void la_demo(void) {
         /* arme l'analyseur (trigger par défaut du hardware) */
         LA_TRIG = LA_TRIG;
         LA_CTRL = 1;
+        /* octets de test émis sur l'UART sys : le trigger (tx_wr, bit3) démarre
+         * la capture sur le premier ; la voie 0 (TXD pin) doit montrer 0x55 */
+        uart_putc(0x55);
+        uart_putc(0x55);
+        uart_putc(0x55);
         hex_show(1);
         for (volatile uint32_t i = 5000000u; i; i--) {
             if (LA_STAT & 4u) break;
@@ -614,13 +628,22 @@ static void la_demo(void) {
  *  Boot principal
  * ==========================================================================*/
 void boot_main(void) {
+    /* banner immédiat : tout reset doit produire ceci sur l'UART */
+    uart_puts("BOOT\n");
+    uart_puts("SW=");  uart_puthex8(REG_SW);  uart_puts(" KEY=");
+    uart_puthex8(REG_KEY); uart_puts("\n");
     hex_show(1);                              /* RiscV démarré */
+    uart_puts("B1\n");
     vga_clear_screen(0);                    /* fond noir */
     hex_show(2);
+    uart_puts("B2\n");
     delay_1s();
+    uart_puts("B3\n");
     REG_HEX = *(volatile uint32_t *)SRAM_BASE;   /* readback SRAM[0] sur HEX */
+    uart_puts("B4\n");
     vga_clear_line(0, 0);
     vga_puts(0, 0, "Starting", 0x1C);         /* vert */
+    uart_puts("B5\n");
 
     /* auto-test caméra prioritaire : SW[2]=1 OU KEY[1] enfoncée */
     if (REG_SW & 4u) autotest_camera();
