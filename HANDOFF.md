@@ -447,6 +447,11 @@ Pour sonder l'UART système (460800 8N1, pins **UART_TXD=G9, UART_RXD=G12**, 3.3
 
 **Pour reprendre au retour de la carte** : flasher, SW tous à 0, sonde `python C:/de2-115/tmp/multi_boot.py` (à recréer : boucle lecture 100 s comptant `PROG?`), appuyer 3× sur KEY0 espacés → si ≥3 `PROG?`, le fix est bon ; sinon lire HEX au blocage (itération exacte du hang) et LEDG (bit7=bus_req, bit5=cpu_sram_req, bits4..2=sram_br_st). Programmation auto : `build_all.cmd PROG=1` (argument, pas variable d'env) fonctionne quand le câble USB-Blaster est détecté.
 
+## 24. Outils de session dans le dépôt (2026-12-22)
+
+- **`sim/`** — simulation cycle-accurate Python du chemin VGA/SRAM (pont 32→16, `sram_interface`, `vga_controller`, puce SRAM ; 2 domaines d'horloge ; `vga_data` retardé d'1 cycle). A servi à valider les 4 fixes VGA §21. Voir `sim/README.md`. Lancer : `cd sim && python scan2.py` (etc.). `run.do`/`tb_vga.v` = testbench ModelSim relatif à `../hw/`.
+- **`tools/bootval/`** — outils de validation du bootloader/UART sur carte (sondes COM3, capture LA `U`+`A`, comptage des `PROG?` après resets KEY0, test hors carte de `decode_uart`). Chemins relatifs au script (`__file__`). Voir `tools/bootval/README.md`. Le port COM y est en dur (COM3) : `list_com.py` pour vérifier.
+
 ## 16. Liens utiles
 
 - PicoRV32 : https://github.com/YosysHQ/picorv32
